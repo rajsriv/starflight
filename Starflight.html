@@ -73,8 +73,8 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
   </div>
   <button id="go">Launch</button>
   <button id="back">Return to hangar</button>
-  <p class="help">Mouse or arrows steer, W and S throttle, A and D roll, Space fires, E launches missiles, Shift boosts, P or Esc pauses, M mutes.</p>
-  <p class="help" style="opacity:.45">Music: Dark Season 1 – Opening Credits / Intro</p>
+  <p class="help">Mouse or arrows steer, W and S throttle, A and D roll, Space fires, E launches missiles, Shift boosts, P or Esc pauses, M mutes, 2 next song.</p>
+  <p class="help" id="songCredit" style="opacity:.45">Music: Dark Season 1 – Opening Credits / Intro</p>
 </div>
 <button id="mute" aria-label="Toggle music">Music: On</button>
 <audio id="bgm" src="Dark Season 1 - Opening Credits _ Intro.mp3" loop preload="auto"></audio>
@@ -504,6 +504,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyE'&&!e.repeat)launch();
   if((e.code==='KeyP'||e.code==='Escape')&&(state==='play'||state==='pause'))state==='play'?showMenu('Paused','Press Resume to keep flying.','Resume','pause'):start();
   if(e.code==='KeyM'&&!e.repeat)toggleMute();
+  if(e.code==='Digit2'&&!e.repeat)nextSong();
 });
 addEventListener('keyup',e=>keys[e.code]=false);
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false;firing=boosting=false;mx=my=0});
@@ -580,8 +581,23 @@ $('go').onclick=()=>{
   }else if(state==='over')reset();
   start();
 };
+const SONGS=[
+  {src:'Dark Season 1 - Opening Credits _ Intro.mp3',title:'Dark Season 1 – Opening Credits / Intro'},
+  {src:'Agnes Obel - Familiar (Official Video) - Agnes Obel.mp3',title:'Agnes Obel – Familiar'},
+  {src:"Fever Ray 'If I Had A Heart' - Fever Ray.mp3",title:'Fever Ray – If I Had A Heart'},
+  {src:'Battle Against A True Hero Ultimate Mix (Final) - Sneak.mp3',title:'Battle Against A True Hero (Ultimate Mix)'},
+  {src:'War Song [Slowed To Perfection] Motivational Music - Tural Beatz.mp3',title:'War Song (Slowed) – Tural Beatz'}
+];
 const bgm=$('bgm');bgm.volume=.45;
-let muted=false,fadeTimer=0;
+let muted=false,fadeTimer=0,songIdx=0;
+function nextSong(){
+  songIdx=(songIdx+1)%SONGS.length;
+  const s=SONGS[songIdx];
+  bgm.src=s.src;
+  $('songCredit').textContent='Music: '+s.title;
+  say('Track: '+s.title);
+  if(!muted){clearInterval(fadeTimer);bgm.volume=.45;bgm.play().catch(()=>{})}
+}
 function fadeMusic(to,pauseAfter){
   clearInterval(fadeTimer);
   const step=(to-bgm.volume)/12;
