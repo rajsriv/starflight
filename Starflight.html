@@ -139,7 +139,12 @@ const SHIPS=[
  {name:'Kestrel',cost:0,note:'A dependable scout.',speed:1,turn:1,shield:100,rate:.14,span:3.4,sweep:.9,hull:0xc9d0da,trim:0xe8862a},
  {name:'Viper',cost:3000,note:'Fast and twitchy, with thin armor.',speed:1.3,turn:1.35,shield:80,rate:.12,span:2.7,sweep:2.3,hull:0xb3262e,trim:0xf2e9dc},
  {name:'Talon',cost:10000,note:'Forward-swept gunship with rapid cannons.',speed:1.15,turn:1.15,shield:150,rate:.08,span:4,sweep:-1.4,hull:0x2f6f68,trim:0xf0c04a},
- {name:'Leviathan',cost:25000,note:'Heavy armor and twin outer engines.',speed:1.2,turn:.85,shield:260,rate:.09,span:4.8,sweep:1.6,hull:0x3a3550,trim:0x9fd8ff,heavy:true}
+ {name:'Leviathan',cost:25000,note:'Heavy armor and twin outer engines.',speed:1.2,turn:.85,shield:260,rate:.09,span:4.8,sweep:1.6,hull:0x3a3550,trim:0x9fd8ff,heavy:true},
+ {name:'Falchion',cost:5000,note:'Long-nosed delta with twin tails.',speed:1.2,turn:1.2,shield:110,rate:.12,span:2.9,hull:0xd5eee4,trim:0xb8442f,model:'falchion'},
+ {name:'Trident',cost:8000,note:'Forked nose cannons and broad wings.',speed:1.15,turn:1.05,shield:140,rate:.1,span:.9,hull:0xcfe8e0,trim:0xa83c2c,model:'trident'},
+ {name:'Swift',cost:14000,note:'Small, light and very agile.',speed:1.28,turn:1.35,shield:120,rate:.11,span:2.6,hull:0xe4efd8,trim:0xc2502f,model:'swift'},
+ {name:'Hornet',cost:18000,note:'Stubby brawler with a big engine block.',speed:1.22,turn:1.2,shield:190,rate:.09,span:2.4,hull:0xc6e3d6,trim:0xd0582c,model:'hornet'},
+ {name:'Bulwark',cost:32000,note:'Four-cannon gunboat. Very tough.',speed:1.05,turn:.9,shield:260,rate:.08,span:2.5,hull:0xbfded8,trim:0xa9452f,model:'bulwark'}
 ];
 const save={credits:0,owned:[0],ship:0};
 try{Object.assign(save,JSON.parse(localStorage.getItem('starflight')))}catch(e){}
@@ -148,10 +153,59 @@ const ship=new THREE.Group();scene.add(ship);
 const mat=(color,m=.7,r=.35)=>new THREE.MeshStandardMaterial({color,metalness:m,roughness:r,flatShading:true});
 function part(geo,m,x,y,z,parent=ship){const o=new THREE.Mesh(geo,m);o.position.set(x,y,z);parent.add(o);return o}
 let flames=[],spec;
+/* Low-poly models. Outlines are [x,z] pairs, the nose points to -z. */
+const MODELS={
+ falchion(k){
+  k.body(.05,.7,6,-.9);k.wing([[.4,-.8],[2.9,1.7],[2.9,2.2],[.4,1.9]],'hull');
+  k.wing([[.7,.1],[2.2,1.6],[1.7,1.65],[.6,.6]],'trim',.12);k.wing([[.2,-2.2],[1.2,-1.4],[.3,-1.2]],'hull');
+  k.fin([[.6,0],[2,1.5],[2.6,1.5],[2.1,0]],.6,-.45,'hull');k.body(.1,.22,2,-1.2,'trim',.36);
+  k.guns(2.1,.9,2.4);k.engine(.45,0,2.2);
+ },
+ trident(k){
+  k.body(.45,.7,3.6,.3);for(const d of[-1,1]){k.box(.32,.3,3.4,d*.55,0,-2.6,'hull');k.box(.34,.32,.35,d*.55,0,-2.2,'trim')}
+  k.guns(.55,-4.3,1.6);k.wing([[.5,-.4],[2.8,1],[2.8,1.6],[.5,1.3]],'hull');k.wing([[1,.2],[2.4,1.05],[2.4,1.4],[1,1]],'trim',.12);
+  k.wing([[.4,1.4],[1.6,2.6],[1.6,3],[.4,2.5]],'hull');k.fin([[.8,0],[1.9,1.6],[2.4,1.6],[2.3,0]],0,0,'hull');k.engine(.5,0,2.3);
+ },
+ swift(k){
+  k.body(.2,.75,4,-.2);k.wing([[.4,-.3],[2.6,.5],[2.6,1.4],[.4,1.1]],'hull');k.wing([[1.8,.3],[2.6,.55],[2.6,1.35],[1.8,1.25]],'trim',.12);
+  k.wing([[.4,1.2],[1.4,2.2],[1.4,2.6],[.4,2]],'hull');k.fin([[.3,0],[1.6,2],[2.2,2],[2,0]],0,0,'hull');k.fin([[1.2,1.2],[1.6,2],[2.2,2],[2.1,1.2]],0,0,'trim',.14);
+  k.guns(.42,-1,1.8);k.engine(.55,0,2);
+ },
+ hornet(k){
+  k.body(.45,.95,3,-.7);k.box(2,1.3,1.5,0,0,1.5,'trim');k.box(1.2,.3,2,0,.7,.2,'hull');
+  k.wing([[.9,.6],[2.4,1.7],[2.4,2.5],[.9,2]],'hull');k.fin([[.8,.2],[1.9,1.8],[2.5,1.8],[2.3,.2]],.9,-.6,'hull');
+  k.guns(.8,-.6,1.8);k.engine(.45,-.55,2.3);k.engine(.45,.55,2.3);
+ },
+ bulwark(k){
+  k.body(.6,1.15,3.6,-.3,'hull',0,6);k.box(1.5,.9,1.4,0,.2,2,'trim');k.box(.5,.2,2.4,0,1,-.2,'trim');
+  k.wing([[.8,.1],[2,.6],[2,1.4],[.8,1.4]],'dark',.3);
+  for(const d of[-1,1]){k.box(.55,1.7,2.8,d*2.2,0,.9,'hull');k.box(.6,.35,2.85,d*2.2,.25,.9,'trim')}
+  for(const y of[.45,-.45])k.guns(2.2,-1.3,1.7,y);k.engine(.55,-.55,2.7);k.engine(.55,.55,2.7);
+ }
+};
+function kit(mats){
+  const put=(geo,m,x=0,y=0,z=0)=>part(geo,mats[m].clone(),x,y,z);
+  const slab=(pts,t)=>new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],p[1]))),{depth:t,bevelEnabled:false});
+  const k={
+    body(front,back,len,z,m='hull',y=0,sides=4){const g=new THREE.CylinderGeometry(front,back,len,sides).rotateY(Math.PI/sides).rotateX(-Math.PI/2);g.scale(1,.7,1);put(g,m,0,y,z)},
+    box(w,h,d,x,y,z,m){put(new THREE.BoxGeometry(w,h,d),m,x,y,z)},
+    wing(pts,m,t=.14){for(const d of[-1,1])put(slab(pts,t).rotateX(Math.PI/2),m,0,t/2,0).scale.x=d},
+    // fin outline is [z,y]; x places it, lean tilts it outwards
+    fin(pts,x,lean,m,t=.1){for(const d of x?[-1,1]:[1]){const o=put(slab(pts,t).translate(0,0,-t/2).rotateY(-Math.PI/2),m,d*x,.2,0);o.rotation.z=d*lean}},
+    guns(x,z,len,y=0){for(const d of[-1,1]){put(new THREE.CylinderGeometry(.07,.09,len,6).rotateX(Math.PI/2),'dark',d*x,y,z);put(new THREE.BoxGeometry(.2,.2,.3),'trim',d*x,y,z+len/2)}},
+    engine(r,x,z){put(new THREE.CylinderGeometry(r,r*.8,.8,8).rotateX(Math.PI/2),'dark',x,0,z);const f=sprite(glow('90,170,255'),2);f.position.set(x,0,z+.7);ship.add(f);flames.push(f)}
+  };
+  return k;
+}
 function build(i){
   spec=SHIPS[i];
   while(ship.children.length){const o=ship.children[0];if(o.isMesh){o.geometry.dispose();o.material.dispose()}ship.remove(o)}
   flames=[];
+  if(spec.model){
+    const m={hull:mat(spec.hull,.35,.55),trim:mat(spec.trim,.3,.6),dark:mat(0x2c4249,.6,.45)};
+    m.hull.side=m.trim.side=m.dark.side=THREE.DoubleSide;
+    MODELS[spec.model](kit(m));return;
+  }
   const {span,sweep,heavy}=spec,hull=mat(spec.hull),dark=mat(0x343a48),trim=mat(spec.trim,.4,.5),w=heavy?1.4:1;
   hull.side=THREE.DoubleSide;
   part(new THREE.CylinderGeometry(.25*w,.75*w,4.4,8).rotateX(-Math.PI/2),hull,0,0,-.4);
