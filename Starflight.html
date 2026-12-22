@@ -589,7 +589,12 @@ const SONGS=[
   {src:'War Song [Slowed To Perfection] Motivational Music - Tural Beatz.mp3',title:'War Song (Slowed) – Tural Beatz'}
 ];
 const bgm=$('bgm');bgm.volume=.45;
-let muted=false,fadeTimer=0,songIdx=0;
+let muted=false,fadeTimer=0,songIdx=0,preloaded=false;
+function preloadSongs(){
+  if(preloaded)return;preloaded=true;
+  SONGS.forEach((s,i)=>{if(i){const a=new Audio();a.preload='auto';a.src=s.src}});
+}
+bgm.addEventListener('canplay',preloadSongs,{once:true});
 function nextSong(){
   songIdx=(songIdx+1)%SONGS.length;
   const s=SONGS[songIdx];
