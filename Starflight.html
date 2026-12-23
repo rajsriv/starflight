@@ -767,7 +767,7 @@ function update(dt){
   speed+=((boost?260:20+throttle*110)*spec.speed-speed)*Math.min(1,dt*2.5);
   const fwd=new V(0,0,-1).applyQuaternion(ship.quaternion);
   ship.position.addScaledVector(fwd,speed*dt);
-  for(const a of['x','y','z'])if(ship.position[a]>1500)ship.position[a]=-1500;else if(ship.position[a]<-1500)ship.position[a]=1500;
+  if(mp.active)for(const a of['x','y','z'])if(ship.position[a]>3000)ship.position[a]=-3000;else if(ship.position[a]<-3000)ship.position[a]=3000;
   cool-=dt;if(firing||keys.Space)fire();
   shield=Math.min(spec.shield,shield+1.5*dt);
 
