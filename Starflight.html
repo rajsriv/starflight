@@ -838,7 +838,7 @@ function effects(dt){
   // narrow lens: limits the width of view so objects near the edges keep their shape
   const base=Math.min(58,2*Math.atan(Math.tan(.6)/camera.aspect)*180/Math.PI);
   const inRange=state==='play'&&(foes.some(e=>e.position.distanceTo(ship.position)<280)||[...peers.values()].some(p=>p.alive&&p.mesh.position.distanceTo(ship.position)<280));
-  if(inRange)shake=Math.max(shake,.22);
+  if(inRange)shake=Math.max(shake,.06);
   camera.fov+=(base+Math.max(0,speed-130)*.03-(inRange?8:0)-camera.fov)*Math.min(1,dt*(inRange?14:5));camera.updateProjectionMatrix();
   if(state==='home'){
     const t=performance.now()/6000,W=innerWidth,H=innerHeight,wide=W>H;
