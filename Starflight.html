@@ -933,9 +933,10 @@ function hud(){
   for(const s of[63,32]){rad.beginPath();rad.arc(65,65,s,0,7);rad.stroke()}
   const inv=ship.quaternion.clone().invert();
   const blip=(q,c,s)=>{const v=q.clone().sub(ship.position).applyQuaternion(inv);let px=v.x*.16,pz=v.z*.16;const n=Math.hypot(px,pz);if(n>60){if(s<4)return;px*=60/n;pz*=60/n}rad.fillStyle=c;rad.fillRect(65+px-s/2,65+pz-s/2,s,s)};
-  rocks.forEach(r=>blip(r.position,'#ffb454',2));blip(gate.position,'#9fd8ff',6);foes.forEach(e=>blip(e.position,'#ff5d5d',5));
-  peers.forEach(p=>blip(p.mesh.position,'#ff5d5d',5));
-  $('warn').style.opacity=warnFor>0?1:0;blip(ship.position,'#fff',4);
+  const arrow=(q,quat,c,s)=>{const v=q.clone().sub(ship.position).applyQuaternion(inv);let px=v.x*.16,pz=v.z*.16;const n=Math.hypot(px,pz);if(n>60){px*=60/n;pz*=60/n}const f=new V(0,0,-1).applyQuaternion(quat).applyQuaternion(inv);rad.save();rad.translate(65+px,65+pz);rad.rotate(Math.atan2(f.x,-f.z));rad.fillStyle=c;rad.beginPath();rad.moveTo(0,-s);rad.lineTo(s*.7,s*.8);rad.lineTo(0,s*.35);rad.lineTo(-s*.7,s*.8);rad.closePath();rad.fill();rad.restore()};
+  rocks.forEach(r=>blip(r.position,'#ffb454',2));blip(gate.position,'#9fd8ff',6);foes.forEach(e=>arrow(e.position,e.quaternion,'#ff5d5d',5));
+  peers.forEach(p=>arrow(p.mesh.position,p.mesh.quaternion,'#ff5d5d',5));
+  $('warn').style.opacity=warnFor>0?1:0;arrow(ship.position,ship.quaternion,'#fff',5);
   flare();
   // distance readout just under each enemy on screen
   lens.globalCompositeOperation='source-over';
