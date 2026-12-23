@@ -74,7 +74,7 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
     <div id="mpbox" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
       <input id="pname" placeholder="Pilot name" style="grid-column:1/-1;background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
       <input id="room" placeholder="Room (blank = Solo)" style="background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
-      <input id="wsurl" value="wss://starflight-ws.onrender.com" placeholder="wss://starflight-ws.onrender.com" style="background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
+      <select id="mpmode" style="background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%"><option value="pvp">PvP</option><option value="coop">Co-op (PvE)</option></select>
     </div>
   </div>
   <button id="go">Launch</button>
@@ -399,7 +399,7 @@ function updateMissiles(dt){
       else say(`Missile hit the ${foe.kind}, still flying`);
       dropMissile(m);continue;
     }
-    const peer=[...peers.values()].find(p=>p.alive&&near(p.mesh.position,4.5));
+    const peer=!mp.coop&&[...peers.values()].find(p=>p.alive&&near(p.mesh.position,4.5));
     if(peer){
       burst(q,40,5);mpSend({type:'hit',target:peer.id,dmg:60,from:mp.name});
       award(200);say(`Missile hit ${peer.name}!`);
@@ -589,24 +589,24 @@ function hangar(){
   build(view);
 }
 const peers=new Map();
-const mp={ws:null,id:null,active:false,tick:0,pingTick:0,name:'Pilot'};
-if(localStorage.getItem('starflight_ws'))$('wsurl').value=localStorage.getItem('starflight_ws');
+const WS_URL='wss://starflight-ws.onrender.com';
+const mp={ws:null,id:null,active:false,coop:false,tick:0,pingTick:0,name:'Pilot'};
 if(localStorage.getItem('starflight_name'))$('pname').value=localStorage.getItem('starflight_name');
 function mpSend(o){if(mp.ws&&mp.ws.readyState===1)mp.ws.send(JSON.stringify(o))}
 function dropPeer(id){const p=peers.get(id);if(p){scene.remove(p.mesh);peers.delete(id)}}
 function disconnectMP(){
   if(mp.ws){mp.ws.close();mp.ws=null}
-  mp.active=false;mp.id=null;$('ping').style.display='none';
+  mp.active=false;mp.coop=false;mp.id=null;$('ping').style.display='none';
   for(const id of[...peers.keys()])dropPeer(id);
 }
-function connectMP(room,url){
+function connectMP(room,coop){
   disconnectMP();
   if(!room)return;
   mp.name=$('pname').value.trim()||'Pilot';
+  mp.coop=coop;
   localStorage.setItem('starflight_name',mp.name);
-  localStorage.setItem('starflight_ws',url);
   mp.active=true;$('ping').style.display='block';$('ping').textContent='Ping: --';$('ping').style.color='var(--amber)';
-  const ws=new WebSocket(url);
+  const ws=new WebSocket(WS_URL);
   mp.ws=ws;
   ws.onopen=()=>{mpSend({type:'join',room,ship:save.ship,name:mp.name});say('Connected to room '+room)};
   ws.onclose=()=>{if(mp.active)say('Disconnected from server')};
@@ -674,13 +674,13 @@ function updatePeers(dt){
     p.mesh.position.lerp(p.tPos,Math.min(1,dt*12));
     p.mesh.quaternion.slerp(p.tQuat,Math.min(1,dt*12));
     if(p.hitCool>0)p.hitCool-=dt;
-    else if(state!=='dead'&&p.mesh.position.distanceTo(ship.position)<4.5){
+    else if(!mp.coop&&state!=='dead'&&p.mesh.position.distanceTo(ship.position)<4.5){
       p.hitCool=1.2;shield-=25;shake=1;say('Collision with '+p.name);
       burst(ship.position,30,4);
       mpSend({type:'hit',target:p.id,dmg:25,from:mp.name});
       if(shield<=0){shield=0;mpSend({type:'dead'});showMenu('Ship destroyed','You collided with '+p.name+'. Click Respawn to re-enter.','Respawn','dead')}
     }
-    for(const sh of shots){
+    if(!mp.coop)for(const sh of shots){
       if(sh.life<=0||sh.remote)continue;
       const q=new V();new THREE.Line3(sh.position.clone().addScaledVector(sh.v,-dt),sh.position).closestPointToPoint(p.mesh.position,true,q);
       if(q.distanceTo(p.mesh.position)<4.5){
@@ -701,8 +701,8 @@ function reset(){
   score=gates=0;shield=spec.shield;energy=100;throttle=.5;speed=60;
   ship.position.set(0,0,0);ship.quaternion.identity();
   rocks.forEach(r=>place(r,120));moveGate();
-  const room=$('room').value.trim(),url=$('wsurl').value.trim()||'wss://starflight-ws.onrender.com';
-  if(room)connectMP(room,url);else disconnectMP();
+  const room=$('room').value.trim(),coop=$('mpmode').value==='coop';
+  if(room)connectMP(room,coop);else disconnectMP();
 }
 $('prev').onclick=()=>{view=(view+SHIPS.length-1)%SHIPS.length;hangar()};
 $('next').onclick=()=>{view=(view+1)%SHIPS.length;hangar()};
@@ -813,7 +813,7 @@ function update(dt){
     }
     if(s.life<=0){scene.remove(s);shots.splice(i,1)}
   }
-  if(mp.active){updateMissiles(dt);warnFor-=dt;updatePeers(dt)}
+  if(mp.active){updatePeers(dt);if(mp.coop)updateFoes(dt);else{updateMissiles(dt);warnFor-=dt}}
   else updateFoes(dt);
   const g=gate.position.distanceTo(ship.position);
   if(g<17){gates++;award(500);say('Gate cleared, +25, boost refilled');energy=100;burst(gate.position,40,5);moveGate()}
