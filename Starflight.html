@@ -72,7 +72,7 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
     <div class="stat">Speed<div class="bar"><i id="b1"></i></div>Handling<div class="bar"><i id="b2"></i></div>Shields<div class="bar"><i id="b3"></i></div>Fire rate<div class="bar"><i id="b4"></i></div></div>
     <div id="mpbox" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
       <input id="room" placeholder="Room (blank = Solo)" style="background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
-      <input id="wsurl" placeholder="ws://localhost:8080" style="background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
+      <input id="wsurl" value="wss://starflight-ws.onrender.com" placeholder="wss://starflight-ws.onrender.com" style="background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
     </div>
   </div>
   <button id="go">Launch</button>
@@ -663,7 +663,7 @@ function reset(){
   score=gates=0;shield=spec.shield;energy=100;throttle=.5;speed=60;
   ship.position.set(0,0,0);ship.quaternion.identity();
   rocks.forEach(r=>place(r,120));moveGate();
-  const room=$('room').value.trim(),url=$('wsurl').value.trim()||'ws://localhost:8080';
+  const room=$('room').value.trim(),url=$('wsurl').value.trim()||'wss://starflight-ws.onrender.com';
   if(room)connectMP(room,url);else disconnectMP();
 }
 $('prev').onclick=()=>{view=(view+SHIPS.length-1)%SHIPS.length;hangar()};
