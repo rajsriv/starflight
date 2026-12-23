@@ -70,6 +70,10 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
     <div class="nav"><button id="prev" aria-label="Previous ship">&lt;</button><h2 id="name"></h2><button id="next" aria-label="Next ship">&gt;</button></div>
     <p id="note"></p>
     <div class="stat">Speed<div class="bar"><i id="b1"></i></div>Handling<div class="bar"><i id="b2"></i></div>Shields<div class="bar"><i id="b3"></i></div>Fire rate<div class="bar"><i id="b4"></i></div></div>
+    <div id="mpbox" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
+      <input id="room" placeholder="Room (blank = Solo)" style="background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
+      <input id="wsurl" placeholder="ws://localhost:8080" style="background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
+    </div>
   </div>
   <button id="go">Launch</button>
   <button id="back">Return to hangar</button>
@@ -197,28 +201,39 @@ function kit(mats){
   };
   return k;
 }
-function build(i){
-  spec=SHIPS[i];
-  while(ship.children.length){const o=ship.children[0];if(o.isMesh){o.geometry.dispose();o.material.dispose()}ship.remove(o)}
-  flames=[];
-  if(spec.model){
-    const m={hull:mat(spec.hull,.35,.55),trim:mat(spec.trim,.3,.6),dark:mat(0x2c4249,.6,.45)};
+function build(i,target=ship){
+  const s=SHIPS[i];
+  if(target===ship)spec=s;
+  while(target.children.length){const o=target.children[0];if(o.isMesh){o.geometry.dispose();o.material.dispose()}target.remove(o)}
+  if(target===ship)flames=[];
+  if(s.model){
+    const m={hull:mat(s.hull,.35,.55),trim:mat(s.trim,.3,.6),dark:mat(0x2c4249,.6,.45)};
     m.hull.side=m.trim.side=m.dark.side=THREE.DoubleSide;
-    MODELS[spec.model](kit(m));return;
+    const origPart=part;
+    const k=kit(m);
+    const put=(geo,matKey,x=0,y=0,z=0)=>origPart(geo,m[matKey].clone(),x,y,z,target);
+    k.body=(front,back,len,z,matKey='hull',y=0,sides=4)=>{const g=new THREE.CylinderGeometry(front,back,len,sides).rotateY(Math.PI/sides).rotateX(-Math.PI/2);g.scale(1,.7,1);put(g,matKey,0,y,z)};
+    k.box=(w,h,d,x,y,z,matKey)=>put(new THREE.BoxGeometry(w,h,d),matKey,x,y,z);
+    const slab=(pts,t)=>new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],p[1]))),{depth:t,bevelEnabled:false});
+    k.wing=(pts,matKey,t=.14)=>{for(const d of[-1,1])put(slab(pts,t).rotateX(Math.PI/2),matKey,0,t/2,0).scale.x=d};
+    k.fin=(pts,x,lean,matKey,t=.1)=>{for(const d of x?[-1,1]:[1]){const o=put(slab(pts,t).translate(0,0,-t/2).rotateY(-Math.PI/2),matKey,d*x,.2,0);o.rotation.z=d*lean}};
+    k.guns=(x,z,len,y=0)=>{for(const d of[-1,1]){put(new THREE.CylinderGeometry(.07,.09,len,6).rotateX(Math.PI/2),'dark',d*x,y,z);put(new THREE.BoxGeometry(.2,.2,.3),'trim',d*x,y,z+len/2)}};
+    k.engine=(r,x,z)=>{put(new THREE.CylinderGeometry(r,r*.8,.8,8).rotateX(Math.PI/2),'dark',x,0,z);if(target===ship){const f=sprite(glow('90,170,255'),2);f.position.set(x,0,z+.7);target.add(f);flames.push(f)}};
+    MODELS[s.model](k);return;
   }
-  const {span,sweep,heavy}=spec,hull=mat(spec.hull),dark=mat(0x343a48),trim=mat(spec.trim,.4,.5),w=heavy?1.4:1;
+  const {span,sweep,heavy}=s,hull=mat(s.hull),dark=mat(0x343a48),trim=mat(s.trim,.4,.5),w=heavy?1.4:1;
   hull.side=THREE.DoubleSide;
-  part(new THREE.CylinderGeometry(.25*w,.75*w,4.4,8).rotateX(-Math.PI/2),hull,0,0,-.4);
-  part(new THREE.SphereGeometry(.45,16,10).scale(1,.8,2),mat(0x18324f,1,.08),0,.45*w,-.5);
+  part(new THREE.CylinderGeometry(.25*w,.75*w,4.4,8).rotateX(-Math.PI/2),hull,0,0,-.4,target);
+  part(new THREE.SphereGeometry(.45,16,10).scale(1,.8,2),mat(0x18324f,1,.08),0,.45*w,-.5,target);
   const sh=new THREE.Shape();sh.moveTo(0,-.9);sh.lineTo(span,sweep);sh.lineTo(span,sweep+.7);sh.lineTo(0,1.4);
   const wg=new THREE.ExtrudeGeometry(sh,{depth:.14,bevelEnabled:false}).rotateX(Math.PI/2);
   for(const d of[-1,1]){
-    part(wg.clone(),hull.clone(),0,0,0).scale.x=d;
-    part(new THREE.BoxGeometry(.25,.25,2.2),trim.clone(),d*span,-.05,sweep+.1);
-    part(new THREE.BoxGeometry(.12,1,.9),trim.clone(),d*.7,.6,1.5).rotation.z=-d*.4;
+    part(wg.clone(),hull.clone(),0,0,0,target).scale.x=d;
+    part(new THREE.BoxGeometry(.25,.25,2.2),trim.clone(),d*span,-.05,sweep+.1,target);
+    part(new THREE.BoxGeometry(.12,1,.9),trim.clone(),d*.7,.6,1.5,target).rotation.z=-d*.4;
     for(const ex of heavy?[.85,2.2]:[.85]){
-      part(new THREE.CylinderGeometry(.42,.34,1.8,12).rotateX(Math.PI/2),dark.clone(),d*ex,-.1,1.4);
-      const f=sprite(glow('90,170,255'),2);f.position.set(d*ex,-.1,2.5);ship.add(f);flames.push(f);
+      part(new THREE.CylinderGeometry(.42,.34,1.8,12).rotateX(Math.PI/2),dark.clone(),d*ex,-.1,1.4,target);
+      if(target===ship){const f=sprite(glow('90,170,255'),2);f.position.set(d*ex,-.1,2.5);target.add(f);flames.push(f)}
     }
   }
 }
@@ -307,6 +322,7 @@ function fire(){
     m.v=aim.sub(m.position).normalize().multiplyScalar(700+speed);
     m.lookAt(m.position.clone().add(m.v));m.life=1;scene.add(m);shots.push(m);
   }
+  if(mp.active)mpSend({type:'fire'});
 }
 const sparkTex=glow('255,160,80');
 function burst(at,n,s){
@@ -559,8 +575,86 @@ function hangar(){
   $('go').disabled=!own&&save.credits<v.cost;
   build(view);
 }
+const peers=new Map();
+const mp={ws:null,id:null,active:false,tick:0};
+if(localStorage.getItem('starflight_ws'))$('wsurl').value=localStorage.getItem('starflight_ws');
+function mpSend(o){if(mp.ws&&mp.ws.readyState===1)mp.ws.send(JSON.stringify(o))}
+function dropPeer(id){const p=peers.get(id);if(p){scene.remove(p.mesh);peers.delete(id)}}
+function disconnectMP(){
+  if(mp.ws){mp.ws.close();mp.ws=null}
+  mp.active=false;mp.id=null;
+  for(const id of[...peers.keys()])dropPeer(id);
+}
+function connectMP(room,url){
+  disconnectMP();
+  if(!room)return;
+  localStorage.setItem('starflight_ws',url);
+  mp.active=true;
+  const ws=new WebSocket(url);
+  mp.ws=ws;
+  ws.onopen=()=>{mpSend({type:'join',room,ship:save.ship});say('Connected to room '+room)};
+  ws.onclose=()=>{if(mp.active)say('Disconnected from server')};
+  ws.onerror=()=>{say('WebSocket connection failed')};
+  ws.onmessage=ev=>{
+    let d;try{d=JSON.parse(ev.data)}catch{return}
+    if(d.type==='welcome'){mp.id=d.id;return}
+    if(d.type==='leave'){dropPeer(d.id);say('Pilot left');return}
+    if(d.type==='hit'&&d.target===mp.id){
+      shield-=d.dmg;shake=Math.min(1,.3+d.dmg/30);say(`Hit by pilot, -${d.dmg}`);
+      if(shield<=0){
+        shield=0;say('Ship destroyed! Respawning...');
+        setTimeout(()=>{if(state==='play'&&mp.active){shield=spec.shield;energy=100;ship.position.set(R(-200,200),R(-100,100),R(-200,200))}},3000);
+      }
+      return;
+    }
+    if(!d.id||d.id===mp.id)return;
+    let p=peers.get(d.id);
+    if(!p&&(d.type==='state'||d.type==='join')){
+      const mesh=new THREE.Group();build(SHIPS[d.ship]?d.ship:0,mesh);
+      scene.add(mesh);
+      p={id:d.id,ship:d.ship||0,mesh,tPos:new V(),tQuat:new THREE.Quaternion(),speed:60};
+      peers.set(d.id,p);say('Pilot joined');
+    }
+    if(!p)return;
+    if(d.type==='state'){
+      if(d.ship!==undefined&&d.ship!==p.ship){p.ship=d.ship;build(SHIPS[d.ship]?d.ship:0,p.mesh)}
+      p.tPos.set(d.pos[0],d.pos[1],d.pos[2]);
+      p.tQuat.set(d.quat[0],d.quat[1],d.quat[2],d.quat[3]);
+      p.speed=d.speed||0;
+    }else if(d.type==='fire'){
+      const s=SHIPS[p.ship]||SHIPS[0];
+      for(const side of[-1,1]){
+        const m=new THREE.Mesh(laserG,laserM);
+        m.position.set(side*s.span,0,-1).applyQuaternion(p.mesh.quaternion).add(p.mesh.position);
+        const aim=p.mesh.position.clone().add(new V(0,3,-250).applyQuaternion(p.mesh.quaternion));
+        m.v=aim.sub(m.position).normalize().multiplyScalar(700+p.speed);
+        m.lookAt(m.position.clone().add(m.v));m.life=1;m.remote=true;scene.add(m);shots.push(m);
+      }
+    }
+  };
+}
+function updatePeers(dt){
+  mp.tick-=dt;
+  if(mp.tick<=0){
+    mp.tick=.05;
+    mpSend({type:'state',ship:save.ship,pos:ship.position.toArray(),quat:ship.quaternion.toArray(),speed});
+  }
+  for(const p of peers.values()){
+    p.mesh.position.lerp(p.tPos,Math.min(1,dt*12));
+    p.mesh.quaternion.slerp(p.tQuat,Math.min(1,dt*12));
+    for(const sh of shots){
+      if(sh.life<=0||sh.remote)continue;
+      const q=new V();new THREE.Line3(sh.position.clone().addScaledVector(sh.v,-dt),sh.position).closestPointToPoint(p.mesh.position,true,q);
+      if(q.distanceTo(p.mesh.position)<4.5){
+        sh.life=0;burst(q,10,2.5);
+        mpSend({type:'hit',target:p.id,dmg:15});
+        award(100);say('Hit enemy pilot!');
+      }
+    }
+  }
+}
 function home(){
-  clearFoes();
+  clearFoes();disconnectMP();
   view=save.ship;ship.position.set(0,0,0);ship.quaternion.identity();speed=60;shake=0;
   showMenu('Starflight','Earn credits from enemy ships, asteroids and gates.','Launch','home');hangar();
 }
@@ -569,6 +663,8 @@ function reset(){
   score=gates=0;shield=spec.shield;energy=100;throttle=.5;speed=60;
   ship.position.set(0,0,0);ship.quaternion.identity();
   rocks.forEach(r=>place(r,120));moveGate();
+  const room=$('room').value.trim(),url=$('wsurl').value.trim()||'ws://localhost:8080';
+  if(room)connectMP(room,url);else disconnectMP();
 }
 $('prev').onclick=()=>{view=(view+SHIPS.length-1)%SHIPS.length;hangar()};
 $('next').onclick=()=>{view=(view+1)%SHIPS.length;hangar()};
@@ -666,11 +762,12 @@ function update(dt){
     }
     if(s.life<=0){scene.remove(s);shots.splice(i,1)}
   }
-  updateFoes(dt);
+  if(mp.active){updateMissiles(dt);warnFor-=dt;updatePeers(dt)}
+  else updateFoes(dt);
   const g=gate.position.distanceTo(ship.position);
   if(g<17){gates++;award(500);say('Gate cleared, +25, boost refilled');energy=100;burst(gate.position,40,5);moveGate()}
   else if(g>900)moveGate();
-  if(shield<=0){shield=0;showMenu('Ship lost',`You earned ${score} credits and cleared ${gates} gates.`,'Fly again','over')}
+  if(shield<=0&&!mp.active){shield=0;showMenu('Ship lost',`You earned ${score} credits and cleared ${gates} gates.`,'Fly again','over')}
 }
 function effects(dt){
   for(let i=sparks.length-1;i>=0;i--){
@@ -809,6 +906,7 @@ function hud(){
   const inv=ship.quaternion.clone().invert();
   const blip=(q,c,s)=>{const v=q.clone().sub(ship.position).applyQuaternion(inv);let px=v.x*.16,pz=v.z*.16;const n=Math.hypot(px,pz);if(n>60){if(s<4)return;px*=60/n;pz*=60/n}rad.fillStyle=c;rad.fillRect(65+px-s/2,65+pz-s/2,s,s)};
   rocks.forEach(r=>blip(r.position,'#ffb454',2));blip(gate.position,'#9fd8ff',6);foes.forEach(e=>blip(e.position,'#ff5d5d',5));
+  peers.forEach(p=>blip(p.mesh.position,'#ff5d5d',5));
   $('warn').style.opacity=warnFor>0?1:0;blip(ship.position,'#fff',4);
   flare();
   // distance readout just under each enemy on screen
