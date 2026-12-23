@@ -363,7 +363,8 @@ function launch(){
   const score_=e=>{const t=e.position.clone().sub(ship.position);return t.length()*(2-t.normalize().dot(fwd))};
   // only enemies on screen at the moment of launch can be locked; the lock then holds off screen
   const seen=e=>{const p=e.position.clone().project(camera);return p.z<1&&Math.abs(p.x)<1&&Math.abs(p.y)<1&&e.position.clone().applyMatrix4(camera.matrixWorldInverse).z<0};
-  const targets=foes.filter(seen).sort((a,b)=>score_(a)-score_(b));
+  const pool=[...foes,...[...peers.values()].filter(p=>p.alive).map(p=>({position:p.mesh.position,kind:p.name,peerId:p.id,isPeer:true}))];
+  const targets=pool.filter(seen).sort((a,b)=>score_(a)-score_(b));
   for(const d of[-1,1]){
     const m=new THREE.Mesh(missileG,missileM);
     m.position.set(d*spec.span*.7,-.5,0).applyQuaternion(ship.quaternion).add(ship.position);
@@ -379,7 +380,7 @@ function updateMissiles(dt){
   const was=reload;reload=Math.max(0,reload-dt);if(was>0&&!reload)say('Missiles ready');
   for(const m of[...missiles]){
     m.life-=dt;m.v=Math.min(speed+320,m.v+220*dt);
-    if(m.target&&foes.includes(m.target)&&m.life<5.7){
+    if(m.target&&(foes.includes(m.target)||(m.target.isPeer&&peers.get(m.target.peerId)?.alive))&&m.life<5.7){
       const want=m.target.position.clone().sub(m.position).normalize();
       const a=m.dir.angleTo(want);if(a>.001)m.dir.lerp(want,Math.min(1,2.6*dt/a)).normalize();
     }
@@ -396,6 +397,12 @@ function updateMissiles(dt){
       burst(q,40,5);foe.hp-=8;
       if(foe.hp<=0){award(foe.t.pay);burst(foe.position,45,foe.t.size);say(`Missile destroyed a ${foe.kind}, +${cr(foe.t.pay)}`);scene.remove(foe);foes.splice(foes.indexOf(foe),1)}
       else say(`Missile hit the ${foe.kind}, still flying`);
+      dropMissile(m);continue;
+    }
+    const peer=[...peers.values()].find(p=>p.alive&&near(p.mesh.position,4.5));
+    if(peer){
+      burst(q,40,5);mpSend({type:'hit',target:peer.id,dmg:60,from:mp.name});
+      award(200);say(`Missile hit ${peer.name}!`);
       dropMissile(m);continue;
     }
     if(m.life<=0){burst(m.position,12,2);dropMissile(m)}
@@ -830,7 +837,8 @@ function effects(dt){
   camera.position.x+=R(-shake,shake);camera.position.y+=R(-shake,shake);
   // narrow lens: limits the width of view so objects near the edges keep their shape
   const base=Math.min(58,2*Math.atan(Math.tan(.6)/camera.aspect)*180/Math.PI);
-  camera.fov+=(base+Math.max(0,speed-130)*.03-camera.fov)*Math.min(1,dt*4);camera.updateProjectionMatrix();
+  const inRange=state==='play'&&(foes.some(e=>e.position.distanceTo(ship.position)<280)||[...peers.values()].some(p=>p.alive&&p.mesh.position.distanceTo(ship.position)<280));
+  camera.fov+=(base+Math.max(0,speed-130)*.03-(inRange?7:0)-camera.fov)*Math.min(1,dt*4);camera.updateProjectionMatrix();
   if(state==='home'){
     const t=performance.now()/6000,W=innerWidth,H=innerHeight,wide=W>H;
     camera.position.set(Math.sin(t)*15,4.5,Math.cos(t)*15);camera.lookAt(0,0,0);
