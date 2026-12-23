@@ -23,6 +23,11 @@ wss.on('connection', (ws) => {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
 
+    if (msg.type === 'ping') {
+      ws.send(JSON.stringify({ type: 'pong', t: msg.t }));
+      return;
+    }
+
     if (msg.type === 'join' && msg.room) {
       ws.room = String(msg.room);
       if (!rooms.has(ws.room)) rooms.set(ws.room, new Set());

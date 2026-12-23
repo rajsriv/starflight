@@ -45,6 +45,7 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 @media(max-aspect-ratio:1/1){#menu.home{justify-content:flex-end;background:linear-gradient(0deg,#010208f2 45%,transparent 75%)}#menu.home h1,#menu.home>p{display:none}}
 #warn{bottom:calc(14px + env(safe-area-inset-bottom,0px));left:230px;right:170px;text-align:center;font-size:16px;color:#eef6ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .2s}
 #mute{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));right:20px;z-index:10;background:transparent;color:var(--amber);border:1px solid #ffb45455;padding:6px 12px;font-size:12px;pointer-events:auto}
+#ping{position:fixed;top:calc(48px + env(safe-area-inset-top,0px));right:20px;z-index:10;font-size:12px;display:none}
 @media(max-width:700px){#warn{left:12px;right:12px;bottom:260px}}
 </style>
 </head>
@@ -71,6 +72,7 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
     <p id="note"></p>
     <div class="stat">Speed<div class="bar"><i id="b1"></i></div>Handling<div class="bar"><i id="b2"></i></div>Shields<div class="bar"><i id="b3"></i></div>Fire rate<div class="bar"><i id="b4"></i></div></div>
     <div id="mpbox" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
+      <input id="pname" placeholder="Pilot name" style="grid-column:1/-1;background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
       <input id="room" placeholder="Room (blank = Solo)" style="background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
       <input id="wsurl" value="wss://starflight-ws.onrender.com" placeholder="wss://starflight-ws.onrender.com" style="background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
     </div>
@@ -81,7 +83,8 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
   <p class="help" id="songCredit" style="opacity:.45">Music: Dark Season 1 – Opening Credits / Intro</p>
 </div>
 <button id="mute" aria-label="Toggle music">Music: On</button>
-<audio id="bgm" src="Dark Season 1 - Opening Credits _ Intro.mp3" loop preload="auto"></audio>
+<div id="ping" class="p"></div>
+<audio id="bgm" src="Dark Season 1 - Opening Credits _ Intro.mp3" preload="auto"></audio>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id), V=THREE.Vector3, R=(a,b)=>a+Math.random()*(b-a);
@@ -219,7 +222,9 @@ function build(i,target=ship){
     k.fin=(pts,x,lean,matKey,t=.1)=>{for(const d of x?[-1,1]:[1]){const o=put(slab(pts,t).translate(0,0,-t/2).rotateY(-Math.PI/2),matKey,d*x,.2,0);o.rotation.z=d*lean}};
     k.guns=(x,z,len,y=0)=>{for(const d of[-1,1]){put(new THREE.CylinderGeometry(.07,.09,len,6).rotateX(Math.PI/2),'dark',d*x,y,z);put(new THREE.BoxGeometry(.2,.2,.3),'trim',d*x,y,z+len/2)}};
     k.engine=(r,x,z)=>{put(new THREE.CylinderGeometry(r,r*.8,.8,8).rotateX(Math.PI/2),'dark',x,0,z);if(target===ship){const f=sprite(glow('90,170,255'),2);f.position.set(x,0,z+.7);target.add(f);flames.push(f)}};
-    MODELS[s.model](k);return;
+    MODELS[s.model](k);
+    if(target!==ship)for(const o of[...target.children])if(o.isMesh)o.add(new THREE.Mesh(o.geometry,rim));
+    return;
   }
   const {span,sweep,heavy}=s,hull=mat(s.hull),dark=mat(0x343a48),trim=mat(s.trim,.4,.5),w=heavy?1.4:1;
   hull.side=THREE.DoubleSide;
@@ -236,6 +241,7 @@ function build(i,target=ship){
       if(target===ship){const f=sprite(glow('90,170,255'),2);f.position.set(d*ex,-.1,2.5);target.add(f);flames.push(f)}
     }
   }
+  if(target!==ship)for(const o of[...target.children])if(o.isMesh)o.add(new THREE.Mesh(o.geometry,rim));
 }
 build(SHIPS[save.ship]?save.ship:(save.ship=0));
 
@@ -576,34 +582,44 @@ function hangar(){
   build(view);
 }
 const peers=new Map();
-const mp={ws:null,id:null,active:false,tick:0};
+const mp={ws:null,id:null,active:false,tick:0,pingTick:0,name:'Pilot'};
 if(localStorage.getItem('starflight_ws'))$('wsurl').value=localStorage.getItem('starflight_ws');
+if(localStorage.getItem('starflight_name'))$('pname').value=localStorage.getItem('starflight_name');
 function mpSend(o){if(mp.ws&&mp.ws.readyState===1)mp.ws.send(JSON.stringify(o))}
 function dropPeer(id){const p=peers.get(id);if(p){scene.remove(p.mesh);peers.delete(id)}}
 function disconnectMP(){
   if(mp.ws){mp.ws.close();mp.ws=null}
-  mp.active=false;mp.id=null;
+  mp.active=false;mp.id=null;$('ping').style.display='none';
   for(const id of[...peers.keys()])dropPeer(id);
 }
 function connectMP(room,url){
   disconnectMP();
   if(!room)return;
+  mp.name=$('pname').value.trim()||'Pilot';
+  localStorage.setItem('starflight_name',mp.name);
   localStorage.setItem('starflight_ws',url);
-  mp.active=true;
+  mp.active=true;$('ping').style.display='block';$('ping').textContent='Ping: --';$('ping').style.color='var(--amber)';
   const ws=new WebSocket(url);
   mp.ws=ws;
-  ws.onopen=()=>{mpSend({type:'join',room,ship:save.ship});say('Connected to room '+room)};
+  ws.onopen=()=>{mpSend({type:'join',room,ship:save.ship,name:mp.name});say('Connected to room '+room)};
   ws.onclose=()=>{if(mp.active)say('Disconnected from server')};
   ws.onerror=()=>{say('WebSocket connection failed')};
   ws.onmessage=ev=>{
     let d;try{d=JSON.parse(ev.data)}catch{return}
     if(d.type==='welcome'){mp.id=d.id;return}
-    if(d.type==='leave'){dropPeer(d.id);say('Pilot left');return}
+    if(d.type==='pong'){
+      const rtt=Math.max(1,Math.round(performance.now()-d.t));
+      $('ping').textContent=`Ping: ${rtt} ms`;
+      $('ping').style.color=rtt<80?'#5dff8a':rtt<160?'#ffb454':'#ff5d5d';
+      return;
+    }
+    if(d.type==='leave'){dropPeer(d.id);say((d.name||'Pilot')+' left');return}
     if(d.type==='hit'&&d.target===mp.id){
-      shield-=d.dmg;shake=Math.min(1,.3+d.dmg/30);say(`Hit by pilot, -${d.dmg}`);
+      if(state==='dead')return;
+      shield-=d.dmg;shake=Math.min(1,.3+d.dmg/30);say(`Hit by ${d.from||'pilot'}, -${d.dmg}`);
       if(shield<=0){
-        shield=0;say('Ship destroyed! Respawning...');
-        setTimeout(()=>{if(state==='play'&&mp.active){shield=spec.shield;energy=100;ship.position.set(R(-200,200),R(-100,100),R(-200,200))}},3000);
+        shield=0;
+        showMenu('Ship destroyed',`You were shot down. Click Respawn to re-enter.`,'Respawn','dead');
       }
       return;
     }
@@ -612,10 +628,11 @@ function connectMP(room,url){
     if(!p&&(d.type==='state'||d.type==='join')){
       const mesh=new THREE.Group();build(SHIPS[d.ship]?d.ship:0,mesh);
       scene.add(mesh);
-      p={id:d.id,ship:d.ship||0,mesh,tPos:new V(),tQuat:new THREE.Quaternion(),speed:60};
-      peers.set(d.id,p);say('Pilot joined');
+      p={id:d.id,ship:d.ship||0,name:d.name||'Pilot',mesh,tPos:new V(),tQuat:new THREE.Quaternion(),speed:60};
+      peers.set(d.id,p);say(p.name+' joined');
     }
     if(!p)return;
+    if(d.name)p.name=d.name;
     if(d.type==='state'){
       if(d.ship!==undefined&&d.ship!==p.ship){p.ship=d.ship;build(SHIPS[d.ship]?d.ship:0,p.mesh)}
       p.tPos.set(d.pos[0],d.pos[1],d.pos[2]);
@@ -634,10 +651,11 @@ function connectMP(room,url){
   };
 }
 function updatePeers(dt){
-  mp.tick-=dt;
+  mp.tick-=dt;mp.pingTick-=dt;
+  if(mp.pingTick<=0){mp.pingTick=2;mpSend({type:'ping',t:performance.now()})}
   if(mp.tick<=0){
     mp.tick=.05;
-    mpSend({type:'state',ship:save.ship,pos:ship.position.toArray(),quat:ship.quaternion.toArray(),speed});
+    mpSend({type:'state',ship:save.ship,name:mp.name,pos:ship.position.toArray(),quat:ship.quaternion.toArray(),speed});
   }
   for(const p of peers.values()){
     p.mesh.position.lerp(p.tPos,Math.min(1,dt*12));
@@ -647,8 +665,8 @@ function updatePeers(dt){
       const q=new V();new THREE.Line3(sh.position.clone().addScaledVector(sh.v,-dt),sh.position).closestPointToPoint(p.mesh.position,true,q);
       if(q.distanceTo(p.mesh.position)<4.5){
         sh.life=0;burst(q,10,2.5);
-        mpSend({type:'hit',target:p.id,dmg:15});
-        award(100);say('Hit enemy pilot!');
+        mpSend({type:'hit',target:p.id,dmg:15,from:mp.name});
+        award(100);say('Hit '+p.name+'!');
       }
     }
   }
@@ -675,6 +693,7 @@ $('go').onclick=()=>{
     if(!save.owned.includes(view)){save.credits-=SHIPS[view].cost;save.owned.push(view);save.ship=view;persist();hangar();return}
     save.ship=view;persist();reset();
   }else if(state==='over')reset();
+  else if(state==='dead'){shield=spec.shield;energy=100;ship.position.set(R(-200,200),R(-100,100),R(-200,200))}
   start();
 };
 const SONGS=[
@@ -713,6 +732,7 @@ function fadeMusic(to,pauseAfter){
 function playMusic(){if(muted)return;if(bgm.paused){bgm.volume=0;bgm.play().then(()=>fadeMusic(.45,false)).catch(()=>{})}else fadeMusic(.45,false)}
 function toggleMute(){muted=!muted;bgm.muted=muted;$('mute').textContent=muted?'Music: Off':'Music: On';if(!muted)playMusic()}
 $('mute').onclick=()=>{toggleMute();$('mute').blur()};
+bgm.addEventListener('ended',nextSong);
 addEventListener('pointerdown',playMusic,{once:true});
 addEventListener('keydown',playMusic,{once:true});
 playMusic();
@@ -918,12 +938,20 @@ function hud(){
     const q=e.position.clone().addScaledVector(camUp,-e.t.size).project(camera);
     if(Math.abs(q.x)<1&&Math.abs(q.y)<1)lens.fillText(Math.round(e.position.distanceTo(ship.position))+' m',(q.x+1)*innerWidth/2,(1-q.y)*innerHeight/2+4);
   }
+  for(const p of peers.values()){
+    if(p.mesh.position.clone().applyMatrix4(camera.matrixWorldInverse).z>=0)continue;
+    const q=p.mesh.position.clone().addScaledVector(camUp,-3).project(camera);
+    if(Math.abs(q.x)<1&&Math.abs(q.y)<1)lens.fillText(`${p.name} (${Math.round(p.mesh.position.distanceTo(ship.position))} m)`,(q.x+1)*innerWidth/2,(1-q.y)*innerHeight/2+4);
+  }
 }
 reset();home();
 (function loop(){
   requestAnimationFrame(loop);
   const dt=Math.min(clock.getDelta(),.05);
-  if(state!=='pause'){if(state==='play')update(dt);effects(dt)}
+  if(state==='play'||(mp.active&&(state==='pause'||state==='dead'))){
+    if(state==='play'||(mp.active&&state==='pause'))update(dt);
+    effects(dt);
+  }else if(state!=='pause')effects(dt);
   renderer.render(scene,camera);hud();
 })();
 </script>
