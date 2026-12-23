@@ -593,7 +593,7 @@ function hangar(){
 }
 const peers=new Map();
 const WS_URL='wss://starflight-ws.onrender.com';
-const mp={ws:null,id:null,active:false,coop:false,tick:0,pingTick:0,name:'Pilot',kills:0,deaths:0,assists:0,dmgDealt:0,lastHitBy:null};
+const mp={ws:null,id:null,active:false,coop:false,tick:0,pingTick:0,name:'Pilot',kills:0,deaths:0,assists:0,dmgDealt:0,lastHitBy:null,matchEndAt:0,readySent:false};
 if(localStorage.getItem('starflight_name'))$('pname').value=localStorage.getItem('starflight_name');
 function mpSend(o){if(mp.ws&&mp.ws.readyState===1)mp.ws.send(JSON.stringify(o))}
 function dropPeer(id){const p=peers.get(id);if(p){scene.remove(p.mesh);peers.delete(id)}}
@@ -617,6 +617,29 @@ function connectMP(room,coop){
   ws.onerror=()=>{say('WebSocket connection failed')};
   ws.onmessage=ev=>{
     let d;try{d=JSON.parse(ev.data)}catch{return}
+    if(d.type==='match'){
+      mp.matchEndAt=performance.now()+d.remainingMs;
+      if(d.ended){mp.readySent=false;showMenu('Match Over',`Your stats — K/D/A: ${mp.kills}/${mp.deaths}/${mp.assists} | Damage: ${mp.dmgDealt} | Score: ${score||0}`,'Ready','match_end')}
+      return;
+    }
+    if(d.type==='match_end'){
+      mp.readySent=false;
+      const rows=[{name:mp.name+' (You)',k:mp.kills,d:mp.deaths},...[...peers.values()].map(p=>({name:p.name,k:p.kills,d:p.deaths}))].sort((a,b)=>b.k-a.k||a.d-b.d);
+      const board=rows.map((r,i)=>`${i+1}. ${r.name}: ${r.k}K/${r.d}D`).join(' | ');
+      showMenu('Match Over',`${board} — Your K/D/A: ${mp.kills}/${mp.deaths}/${mp.assists}, Damage: ${mp.dmgDealt}, Score: ${score||0}`,`Ready (0/${peers.size+1})`,'match_end');
+      return;
+    }
+    if(d.type==='ready_state'){
+      if(state==='match_end')$('go').textContent=(mp.readySent?'Waiting ':'Ready ')+`(${d.readyCount}/${d.total})`;
+      return;
+    }
+    if(d.type==='match_start'){
+      mp.kills=mp.deaths=mp.assists=mp.dmgDealt=0;mp.lastHitBy=null;mp.readySent=false;
+      mp.matchEndAt=performance.now()+d.remainingMs;
+      score=0;shield=spec.shield;energy=100;$('go').disabled=false;
+      ship.position.set(R(-2500,2500),R(-2500,2500),R(-2500,2500));
+      start();say('New match started!');return;
+    }
     if(d.type==='welcome'){mp.id=d.id;return}
     if(d.type==='pong'){
       const rtt=Math.max(1,Math.round(performance.now()-d.t));
@@ -738,6 +761,10 @@ $('go').onclick=()=>{
       if(d>bestD){bestD=d;best=c}
     }
     ship.position.copy(best);
+  }
+  else if(state==='match_end'){
+    if(!mp.readySent){mp.readySent=true;$('go').disabled=true;$('go').textContent='Waiting...';mpSend({type:'ready'})}
+    return;
   }
   start();
 };
@@ -955,8 +982,10 @@ function flare(){
 function hud(){
   $('score').innerHTML=`${score||0}<small>Gates ${gates||0}</small>`;
   if(mp.active){
+    const rem=Math.max(0,Math.ceil((mp.matchEndAt-performance.now())/1000));
+    const mm=String(Math.floor(rem/60)).padStart(2,'0'),ss=String(rem%60).padStart(2,'0');
     const rows=[{name:mp.name+' (You)',k:mp.kills,d:mp.deaths},...[...peers.values()].map(p=>({name:p.name,k:p.kills,d:p.deaths}))].sort((a,b)=>b.k-a.k||a.d-b.d);
-    $('lb').innerHTML='<b>LEADERBOARD</b><br>'+rows.map(r=>`${r.name}: ${r.k}K / ${r.d}D`).join('<br>');
+    $('lb').innerHTML=`<b>MATCH ${mm}:${ss}</b><br>`+rows.map(r=>`${r.name}: ${r.k}K / ${r.d}D`).join('<br>');
   }
   $('sh').style.width=(shield??spec.shield)/spec.shield*100+'%';$('en').style.width=(energy??100)+'%';
   $('msl').style.width=(1-reload/10)*100+'%';$('mslt').textContent=reload>0?`Missiles in ${Math.ceil(reload)} s`:'Missiles ready (E)';
