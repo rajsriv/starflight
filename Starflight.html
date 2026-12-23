@@ -952,6 +952,18 @@ function hud(){
     const q=p.mesh.position.clone().addScaledVector(camUp,-3).project(camera);
     if(Math.abs(q.x)<1&&Math.abs(q.y)<1)lens.fillText(`${p.name} (${Math.round(p.mesh.position.distanceTo(ship.position))} m)`,(q.x+1)*innerWidth/2,(1-q.y)*innerHeight/2+4);
   }
+  const track=(pos)=>{
+    const loc=pos.clone().applyMatrix4(camera.matrixWorldInverse),pr=pos.clone().project(camera);
+    let tx=pr.x,ty=pr.y,off=loc.z>0||Math.abs(tx)>.92||Math.abs(ty)>.92;
+    if(off){const n=Math.hypot(loc.x,loc.y)||1;tx=loc.x/n*.88;ty=loc.y/n*.88}
+    const sx=(tx+1)*innerWidth/2,sy=(1-ty)*innerHeight/2;
+    lens.save();lens.translate(sx,sy);lens.strokeStyle='#ff5d5d';lens.lineWidth=2;
+    if(off){lens.rotate(Math.atan2(loc.x,loc.y));lens.beginPath();lens.moveTo(0,-8);lens.lineTo(6,6);lens.lineTo(-6,6);lens.closePath();lens.stroke()}
+    else{lens.rotate(Math.PI/4);lens.strokeRect(-7,-7,14,14)}
+    lens.restore();
+  };
+  foes.forEach(e=>track(e.position));
+  peers.forEach(p=>track(p.mesh.position));
 }
 reset();home();
 (function loop(){
