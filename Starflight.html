@@ -826,11 +826,11 @@ function effects(dt){
 const lens=$('lens').getContext('2d'),caster=new THREE.Raycaster();let vis=0;
 const burstTex=document.createElement('canvas');
 {
-  burstTex.width=burstTex.height=1024;
+  burstTex.width=burstTex.height=512;
   const g=burstTex.getContext('2d');
-  g.translate(512,512);g.filter='blur(2px)';g.globalCompositeOperation='lighter';
-  for(let i=0;i<170;i++){
-    const len=90+Math.random()**3*420,w=R(.8,5),al=R(.04,.2);
+  g.translate(256,256);g.filter='blur(1px)';g.globalCompositeOperation='lighter';
+  for(let i=0;i<90;i++){
+    const len=45+Math.random()**3*210,w=R(.5,3),al=R(.04,.2);
     const q=g.createLinearGradient(0,0,len,0);
     q.addColorStop(0,`rgba(255,235,210,${al})`);q.addColorStop(.35,`rgba(255,220,180,${al*.4})`);q.addColorStop(1,'rgba(255,200,150,0)');
     g.save();g.rotate(R(0,Math.PI*2));g.fillStyle=q;
@@ -848,7 +848,9 @@ function flare(){
   let target=0;
   if(front&&edge<1.4){
     caster.set(camera.position,sunDir);
-    if(!caster.intersectObjects([planet,...rocks,...ship.children.filter(o=>o.isMesh)]).length)target=Math.min(1,(1.4-edge)/.5);
+    const sp=new THREE.Sphere(planet.position.clone().add(sky.position),800);
+    const blocked=caster.ray.intersectsSphere(sp)||rocks.some(r=>caster.ray.intersectsSphere(sp.set(r.position,r.r)));
+    if(!blocked)target=Math.min(1,(1.4-edge)/.5);
   }
   vis+=(target-vis)*.18;
   if(vis<.01||!front)return;
@@ -898,16 +900,11 @@ function flare(){
   for(let i=0;i<6;i++)ray(gx,gy,ang+.5+i*TAU/6+Math.sin(T*.4)*.05,m*(i%3?.07:.18)*pulse,3,'150,255,130',.75*off);
   disc(gx,gy,m*.028,[[0,'235,255,180',1],[.4,'130,255,100',.7],[1,'60,200,90',0]],off);
   // rainbow arcs curving around the cluster, always facing away from the sun
-  for(const[r,al,span]of[[.19,.2,1.5],[.27,.13,1.15]]){
+  for(const[r,al,span]of[[.19,.18,1.5],[.27,.11,1.15]]){
     ['255,70,50','220,200,50','60,230,90','50,150,255'].forEach((rgb,i)=>{
-      for(const[w,k]of[[9,.25],[3,.6]]){
-        lens.lineWidth=w;
-        for(let n=0;n<28;n++){
-          const taper=Math.sin(Math.PI*(n+.5)/28)**2,a0=ang-span+n*span/14;
-          lens.strokeStyle=`rgba(${rgb},${al*k*vis*off*taper})`;
-          lens.beginPath();lens.arc(gx,gy,m*r-i*4,a0,a0+span/14);lens.stroke();
-        }
-      }
+      lens.lineWidth=4;
+      lens.strokeStyle=`rgba(${rgb},${al*vis*off})`;
+      lens.beginPath();lens.arc(gx,gy,m*r-i*4,ang-span,ang+span);lens.stroke();
     });
   }
   // two sharp green glints on the outer arc
