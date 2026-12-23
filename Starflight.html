@@ -628,7 +628,7 @@ function connectMP(room,url){
     if(!p&&(d.type==='state'||d.type==='join')){
       const mesh=new THREE.Group();build(SHIPS[d.ship]?d.ship:0,mesh);
       scene.add(mesh);
-      p={id:d.id,ship:d.ship||0,name:d.name||'Pilot',mesh,tPos:new V(),tQuat:new THREE.Quaternion(),speed:60};
+      p={id:d.id,ship:d.ship||0,name:d.name||'Pilot',mesh,tPos:new V(),tQuat:new THREE.Quaternion(),speed:60,hitCool:0};
       peers.set(d.id,p);say(p.name+' joined');
     }
     if(!p)return;
@@ -660,6 +660,13 @@ function updatePeers(dt){
   for(const p of peers.values()){
     p.mesh.position.lerp(p.tPos,Math.min(1,dt*12));
     p.mesh.quaternion.slerp(p.tQuat,Math.min(1,dt*12));
+    if(p.hitCool>0)p.hitCool-=dt;
+    else if(state!=='dead'&&p.mesh.position.distanceTo(ship.position)<4.5){
+      p.hitCool=1.2;shield-=25;shake=1;say('Collision with '+p.name);
+      burst(ship.position,30,4);
+      mpSend({type:'hit',target:p.id,dmg:25,from:mp.name});
+      if(shield<=0){shield=0;showMenu('Ship destroyed','You collided with '+p.name+'. Click Respawn to re-enter.','Respawn','dead')}
+    }
     for(const sh of shots){
       if(sh.life<=0||sh.remote)continue;
       const q=new V();new THREE.Line3(sh.position.clone().addScaledVector(sh.v,-dt),sh.position).closestPointToPoint(p.mesh.position,true,q);
@@ -760,6 +767,7 @@ function update(dt){
   speed+=((boost?260:20+throttle*110)*spec.speed-speed)*Math.min(1,dt*2.5);
   const fwd=new V(0,0,-1).applyQuaternion(ship.quaternion);
   ship.position.addScaledVector(fwd,speed*dt);
+  for(const a of['x','y','z'])if(ship.position[a]>1500)ship.position[a]=-1500;else if(ship.position[a]<-1500)ship.position[a]=1500;
   cool-=dt;if(firing||keys.Space)fire();
   shield=Math.min(spec.shield,shield+1.5*dt);
 
