@@ -51,13 +51,19 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 @media(pointer:coarse){.t{display:block}}
 #menu{overflow:auto;justify-content:safe center;gap:8px}
 #menu p{margin:4px 0}
-#menu.home{align-items:flex-start;text-align:left;padding:24px max(24px,6vw);background:linear-gradient(90deg,#010208ee,#01020899 30%,transparent 55%)}
+#menu.home{align-items:flex-start;text-align:left;padding:28px max(28px,6vw);background:repeating-linear-gradient(0deg,#ffffff04 0,#ffffff04 1px,transparent 1px,transparent 3px),linear-gradient(90deg,#010208f2,#010208aa 34%,transparent 60%)}
+#menu.home h1{text-shadow:0 0 18px #9fd8ff55;letter-spacing:.08em}
 #hangar{width:min(340px,100%)}#hangar[hidden],button[hidden]{display:none}
-#credits{font-size:22px;font-weight:600;margin:6px 0}
-.nav{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #ffb45455;padding-top:10px}
-.nav h2{margin:0;color:#eef6ff;font-size:28px}.nav button{padding:8px 16px}
-.stat{display:grid;grid-template-columns:80px 1fr;align-items:center;gap:6px}.stat .bar{margin:0}
-#go{min-width:200px}button:disabled{opacity:.45;cursor:default}
+#credits{font-size:20px;font-weight:600;margin:4px 0 8px;color:var(--amber)}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:10px}
+.tabs button{padding:7px 10px;font-size:12px;letter-spacing:.08em;background:#090c14cc;color:#9fd8ff88;border:1px solid #9fd8ff33}
+.tabs button.on{background:#9fd8ff22;color:#eef6ff;border-color:#9fd8ffaa;box-shadow:0 0 10px #9fd8ff22}
+.nav{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #9fd8ff33;padding-top:10px}
+.nav h2{margin:0;color:#eef6ff;font-size:26px}.nav button{padding:6px 14px;background:transparent;color:var(--amber);border:1px solid #ffb45455}
+.stat{display:grid;grid-template-columns:76px 1fr;align-items:center;gap:6px;margin:4px 0;font-size:12px}.stat .bar{margin:0;height:8px}
+#go{min-width:220px;margin-top:8px;background:transparent;color:#eef6ff;border-top:1px solid #9fd8ff66;border-bottom:1px solid #9fd8ff66;border-left:3px solid var(--amber);border-right:3px solid var(--amber);letter-spacing:.1em;text-transform:uppercase;text-shadow:0 0 10px #9fd8ff66}
+#go:hover:not(:disabled){background:#9fd8ff18}
+button:disabled{opacity:.45;cursor:default}
 #back{background:transparent;color:var(--amber);border:1px solid var(--amber)}
 .help{font-size:12px;opacity:.6}
 @media(max-aspect-ratio:1/1){#menu.home{justify-content:flex-end;background:linear-gradient(0deg,#010208f2 45%,transparent 75%)}#menu.home h1,#menu.home>p{display:none}}
@@ -98,12 +104,13 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
   <p id="msg"></p>
   <div id="hangar">
     <div id="credits"></div>
+    <div class="tabs"><button id="tab-solo" class="on" type="button">SOLO</button><button id="tab-mp" type="button">MULTIPLAYER</button></div>
     <div class="nav"><button id="prev" aria-label="Previous ship">&lt;</button><h2 id="name"></h2><button id="next" aria-label="Next ship">&gt;</button></div>
     <p id="note"></p>
     <div class="stat">Speed<div class="bar"><i id="b1"></i></div>Handling<div class="bar"><i id="b2"></i></div>Shields<div class="bar"><i id="b3"></i></div>Fire rate<div class="bar"><i id="b4"></i></div></div>
-    <div id="mpbox" style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
+    <div id="mpbox" style="display:none;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px">
       <input id="pname" placeholder="Pilot name" style="grid-column:1/-1;background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
-      <input id="room" placeholder="Room (blank = Solo)" style="background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
+      <input id="room" placeholder="Room name" style="background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
       <select id="mpmode" style="background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%"><option value="pvp">PvP</option><option value="coop">Co-op (PvE)</option></select>
     </div>
   </div>
@@ -772,12 +779,15 @@ function home(){
   view=save.ship;ship.position.set(0,0,0);ship.quaternion.identity();speed=60;shake=0;
   showMenu('Starflight',wasMP?summary:'Earn credits from enemy ships, asteroids and gates.','Launch','home');hangar();
 }
+let mpTab=false;
+$('tab-solo').onclick=()=>{mpTab=false;$('tab-solo').classList.add('on');$('tab-mp').classList.remove('on');$('mpbox').style.display='none'};
+$('tab-mp').onclick=()=>{mpTab=true;$('tab-mp').classList.add('on');$('tab-solo').classList.remove('on');$('mpbox').style.display='grid'};
 function reset(){
   clearFoes();
   score=gates=0;shield=spec.shield;energy=100;throttle=.5;speed=60;
   ship.position.set(0,0,0);ship.quaternion.identity();
   rocks.forEach(r=>place(r,120));moveGate();
-  const room=$('room').value.trim(),coop=$('mpmode').value==='coop';
+  const room=mpTab?$('room').value.trim():'',coop=$('mpmode').value==='coop';
   if(room)connectMP(room,coop);else disconnectMP();
 }
 $('prev').onclick=()=>{view=(view+SHIPS.length-1)%SHIPS.length;hangar()};
