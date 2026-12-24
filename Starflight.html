@@ -16,12 +16,22 @@ canvas{display:block}
 .p{position:absolute;text-shadow:0 2px 6px #000c}
 #score{top:calc(16px + env(safe-area-inset-top,0px));left:20px;font-size:30px;font-weight:600;font-style:italic;color:#ffd84d;background:#090c14dd;border:2px solid #000;outline:1px solid #ffb45466;padding:6px 16px;transform:skewX(-12deg);box-shadow:0 4px 16px #0008}
 #score small{display:block;font-size:11px;font-weight:600;font-style:normal;color:#9fd8ff;letter-spacing:.08em;text-transform:uppercase}
-#stats{left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:230px;background:#090c14dd;border:2px solid #000;outline:1px solid #ffffff22;padding:10px 14px;transform:skewX(-10deg);box-shadow:0 6px 20px #000a;font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#d8e4f5}
-.bar{height:10px;background:#161b26;border:2px solid #000;margin:3px 0 8px;overflow:hidden}
-.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#39e55b,#c8f53d)}
-#en{background:linear-gradient(90deg,#48b8ff,#a86bff)}
-#msl{background:linear-gradient(90deg,#ff6a3d,#ffd04d)}
-#spd{display:inline-block;margin-top:2px;color:#ffd84d;font-size:13px}
+#stats{left:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));display:flex;align-items:stretch;gap:6px;background:#000;border:4px solid #000;border-radius:10px;padding:4px 6px;transform:skewX(-14deg);box-shadow:0 6px 20px #000c}
+.badge{background:linear-gradient(135deg,#2a1f4a,#161b2a);border-radius:6px;padding:6px 10px;display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:68px}
+#spd{color:#ffd84d;font-size:14px;font-weight:600;font-style:italic;line-height:1.1}
+.badge small{font-size:9px;color:#9fd8ff;letter-spacing:.08em}
+.bars{display:flex;flex-direction:column;gap:4px;width:210px}
+.sh-row{display:flex;flex-direction:column;gap:2px}
+.bar{height:13px;background:#1e222b;border-radius:4px;overflow:hidden;position:relative}
+.bar i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#2ef25e,#c8f53d)}
+.sub-row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#sh-txt{font-size:13px;font-weight:600;font-style:italic;color:#fff;letter-spacing:.02em}
+.en-wrap{flex:1;height:11px;background:#1e222b;border-radius:4px;overflow:hidden;position:relative}
+#en{display:block;height:100%;width:100%;background:linear-gradient(90deg,#1ea8ff,#5ce1ff)}
+#en-txt{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:600;color:#fff;text-shadow:0 1px 2px #000}
+.pips{display:flex;gap:5px;align-items:center;justify-content:flex-end;margin-top:2px}
+.pips i{width:10px;height:10px;border-radius:50%;background:#2b2f38;border:1.5px solid #000;display:block;transition:background .15s}
+.pips i.on{background:radial-gradient(circle at 35% 35%,#fff7a8,#ffb454);box-shadow:0 0 6px #ffb454}
 #radar{right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:134px;height:134px;background:radial-gradient(circle,#0a1220cc 60%,#05080fee);border:2px solid #000;outline:1px solid #ffb45466;border-radius:50%;box-shadow:0 4px 18px #000a}
 #aim{left:50%;top:50%;width:34px;height:34px;margin:-17px;border:1px solid #9fd8ff99;border-radius:50%}
 #aim:after{content:'';position:absolute;left:15px;top:15px;width:3px;height:3px;background:var(--ice)}
@@ -59,7 +69,14 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
   <div id="flash"></div>
   <div class="p" id="score">0<small>Gates 0</small></div>
   <div class="p" id="lb"></div>
-  <div class="p" id="stats">Shields<div class="bar"><i id="sh"></i></div>Boost energy<div class="bar"><i id="en"></i></div><div id="mslt">Missiles ready (E)</div><div class="bar"><i id="msl"></i></div><span id="spd">0 m/s</span></div>
+  <div class="p" id="stats">
+    <div class="badge"><span id="spd">0 m/s</span><small id="mslt">READY (E)</small></div>
+    <div class="bars">
+      <div class="sh-row"><div class="bar"><i id="sh"></i></div></div>
+      <div class="sub-row"><span id="sh-txt">100/100</span><div class="en-wrap"><i id="en"></i><span id="en-txt">100%</span></div></div>
+      <div class="pips" id="msl-pips"><i></i><i></i><i></i><i></i><i></i></div>
+    </div>
+  </div>
   <canvas class="p" id="radar" width="130" height="130"></canvas>
   <div class="p" id="warn"></div>
   <div class="p" id="aim"></div>
@@ -1006,8 +1023,14 @@ function hud(){
     const rows=[{name:mp.name+' (You)',k:mp.kills,d:mp.deaths},...[...peers.values()].map(p=>({name:p.name,k:p.kills,d:p.deaths}))].sort((a,b)=>b.k-a.k||a.d-b.d);
     $('lb').innerHTML=`<b>MATCH ${mm}:${ss}</b><br>`+rows.map(r=>`${r.name}: ${r.k}K / ${r.d}D`).join('<br>');
   }
-  $('sh').style.width=(shield??spec.shield)/spec.shield*100+'%';$('en').style.width=(energy??100)+'%';
-  $('msl').style.width=(1-reload/10)*100+'%';$('mslt').textContent=reload>0?`Missiles in ${Math.ceil(reload)} s`:'Missiles ready (E)';
+  const curSh=Math.max(0,Math.round(shield??spec.shield));
+  $('sh').style.width=curSh/spec.shield*100+'%';
+  $('sh-txt').textContent=`${curSh}/${spec.shield}`;
+  const curEn=Math.round(energy??100);
+  $('en').style.width=curEn+'%';$('en-txt').textContent=curEn+'%';
+  const mslPct=1-reload/10;
+  [...$('msl-pips').children].forEach((p,idx)=>p.classList.toggle('on',mslPct>=(idx+1)/5-.01));
+  $('mslt').textContent=reload>0?`MSL ${Math.ceil(reload)}s`:'MSL READY';
   $('spd').textContent=Math.round(speed)+' m/s';
   $('flash').style.opacity=shake*.35;
   camera.updateMatrixWorld();
