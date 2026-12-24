@@ -33,10 +33,10 @@ canvas{display:block}
 .pips i{width:10px;height:10px;border-radius:50%;background:#2b2f38;border:1.5px solid #000;display:block;transition:background .15s}
 .pips i.on{background:radial-gradient(circle at 35% 35%,#fff7a8,#ffb454);box-shadow:0 0 6px #ffb454}
 #radar{right:20px;bottom:calc(20px + env(safe-area-inset-bottom,0px));width:134px;height:134px;background:radial-gradient(circle,#0a1220cc 60%,#05080fee);border:2px solid #000;outline:1px solid #ffb45466;border-radius:50%;box-shadow:0 4px 18px #000a}
-#aim{left:50%;top:50%;width:34px;height:34px;margin:-17px;border:1px solid #9fd8ff99;border-radius:50%}
-#aim:before{content:'';position:absolute;inset:-9px;border:1px dashed #ffb45455;border-radius:50%;animation:spin 12s linear infinite}
-#aim:after{content:'';position:absolute;left:15px;top:15px;width:3px;height:3px;background:var(--ice)}
-@keyframes spin{to{transform:rotate(360deg)}}
+#aim{left:50%;top:50%;width:16px;height:16px;margin:-8px}
+#aim:before,#aim:after{content:'';position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:var(--ice)}
+#aim:before{width:14px;height:2px}
+#aim:after{width:2px;height:14px}
 .hud-c{position:absolute;width:22px;height:22px;border:2px solid #9fd8ff44;pointer-events:none}
 .hud-tl{top:10px;left:10px;border-right:0;border-bottom:0}.hud-tr{top:10px;right:10px;border-left:0;border-bottom:0}
 .hud-bl{bottom:10px;left:10px;border-right:0;border-top:0}.hud-br{bottom:10px;right:10px;border-left:0;border-top:0}
