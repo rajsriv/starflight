@@ -59,6 +59,7 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 #warn{bottom:calc(14px + env(safe-area-inset-bottom,0px));left:230px;right:170px;text-align:center;font-size:16px;color:#eef6ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .2s}
 #mute{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));right:20px;z-index:10;background:transparent;color:var(--amber);border:1px solid #ffb45455;padding:6px 12px;font-size:12px;pointer-events:auto}
 #ping{position:fixed;top:calc(48px + env(safe-area-inset-top,0px));right:20px;z-index:10;font-size:12px;display:none}
+#timer{top:calc(16px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%) skewX(-12deg);font-size:20px;font-weight:600;font-style:italic;color:#fff;background:#090c14dd;border:2px solid #000;outline:1px solid #ffb45466;padding:4px 16px;box-shadow:0 4px 16px #0008;display:none}
 #lb{top:calc(84px + env(safe-area-inset-top,0px));left:20px;z-index:5;font-size:12px;line-height:1.5;background:#010208aa;padding:6px 10px;border-left:2px solid #ffb45488;display:none}
 @media(max-width:700px){#warn{left:12px;right:12px;bottom:260px}}
 </style>
@@ -68,6 +69,7 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 <div id="hud">
   <div id="flash"></div>
   <div class="p" id="score">0<small>Gates 0</small></div>
+  <div class="p" id="timer">06:00</div>
   <div class="p" id="lb"></div>
   <div class="p" id="stats">
     <div class="badge"><span id="spd">0 m/s</span><small id="mslt">READY (E)</small></div>
@@ -1017,11 +1019,13 @@ function flare(){
 function hud(){
   $('score').innerHTML=`${score||0}<small>Gates ${gates||0}</small>`;
   $('lb').style.display=mp.active?'block':'none';
+  $('timer').style.display=mp.active?'block':'none';
   if(mp.active){
     const rem=Math.max(0,Math.ceil((mp.matchEndAt-performance.now())/1000));
     const mm=String(Math.floor(rem/60)).padStart(2,'0'),ss=String(rem%60).padStart(2,'0');
+    $('timer').textContent=`${mm}:${ss}`;
     const rows=[{name:mp.name+' (You)',k:mp.kills,d:mp.deaths},...[...peers.values()].map(p=>({name:p.name,k:p.kills,d:p.deaths}))].sort((a,b)=>b.k-a.k||a.d-b.d);
-    $('lb').innerHTML=`<b>MATCH ${mm}:${ss}</b><br>`+rows.map(r=>`${r.name}: ${r.k}K / ${r.d}D`).join('<br>');
+    $('lb').innerHTML='<b>LEADERBOARD</b><br>'+rows.map(r=>`${r.name}: ${r.k}K / ${r.d}D`).join('<br>');
   }
   const curSh=Math.max(0,Math.round(shield??spec.shield));
   $('sh').style.width=curSh/spec.shield*100+'%';
