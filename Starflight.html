@@ -593,7 +593,7 @@ function hangar(){
 }
 const peers=new Map();
 const WS_URL='wss://starflight-ws.onrender.com';
-const mp={ws:null,id:null,active:false,coop:false,tick:0,pingTick:0,name:'Pilot',kills:0,deaths:0,assists:0,dmgDealt:0,lastHitBy:null,matchEndAt:0,readySent:false};
+const mp={ws:null,id:null,ownerId:null,room:'',active:false,coop:false,tick:0,pingTick:0,name:'Pilot',kills:0,deaths:0,assists:0,dmgDealt:0,lastHitBy:null,matchEndAt:0,readySent:false};
 if(localStorage.getItem('starflight_name'))$('pname').value=localStorage.getItem('starflight_name');
 function mpSend(o){if(mp.ws&&mp.ws.readyState===1)mp.ws.send(JSON.stringify(o))}
 function dropPeer(id){const p=peers.get(id);if(p){scene.remove(p.mesh);peers.delete(id)}}
@@ -605,8 +605,8 @@ function disconnectMP(){
 function connectMP(room,coop){
   disconnectMP();
   if(!room)return;
-  mp.name=$('pname').value.trim()||'Pilot';
-  mp.coop=coop;mp.kills=mp.deaths=mp.assists=mp.dmgDealt=0;mp.lastHitBy=null;
+  mp.name=$('pname').value.trim()||'Pilot';mp.room=room;
+  mp.coop=coop;mp.kills=mp.deaths=mp.assists=mp.dmgDealt=0;mp.lastHitBy=null;mp.ownerId=null;
   localStorage.setItem('starflight_name',mp.name);
   mp.active=true;$('ping').style.display='block';$('ping').textContent='Ping: --';$('ping').style.color='var(--amber)';
   $('lb').style.display='block';
@@ -617,9 +617,19 @@ function connectMP(room,coop){
   ws.onerror=()=>{say('WebSocket connection failed')};
   ws.onmessage=ev=>{
     let d;try{d=JSON.parse(ev.data)}catch{return}
-    if(d.type==='match'){
-      mp.matchEndAt=performance.now()+d.remainingMs;
-      if(d.ended){mp.readySent=false;showMenu('Match Over',`Your stats — K/D/A: ${mp.kills}/${mp.deaths}/${mp.assists} | Damage: ${mp.dmgDealt} | Score: ${score||0}`,'Ready','match_end')}
+    if(d.type==='lobby'||d.type==='lobby_players'){
+      mp.ownerId=d.ownerId;
+      if(d.type==='lobby'){
+        mp.matchEndAt=performance.now()+d.remainingMs;
+        if(d.started&&!d.ended){start();return}
+        if(d.ended){mp.readySent=false;showMenu('Match Over',`Your stats — K/D/A: ${mp.kills}/${mp.deaths}/${mp.assists} | Damage: ${mp.dmgDealt} | Score: ${score||0}`,'Ready','match_end');return}
+      }
+      if(state==='lobby'||d.type==='lobby'){
+        const list=d.players.map(p=>p.name+(p.id===d.ownerId?' (Host)':'')).join(' • ');
+        const isHost=mp.id===d.ownerId;
+        showMenu('Lobby: '+mp.room,'Pilots: '+list,isHost?'Start Match':'Waiting for host...','lobby');
+        $('go').disabled=!isHost;
+      }
       return;
     }
     if(d.type==='match_end'){
@@ -750,6 +760,10 @@ $('go').onclick=()=>{
   if(state==='home'){
     if(!save.owned.includes(view)){save.credits-=SHIPS[view].cost;save.owned.push(view);save.ship=view;persist();hangar();return}
     save.ship=view;persist();reset();
+    if(mp.active){showMenu('Lobby: '+mp.room,'Connecting to room...','Waiting...','lobby');$('go').disabled=true;return}
+  }else if(state==='lobby'){
+    if(mp.id===mp.ownerId)mpSend({type:'start_match'});
+    return;
   }else if(state==='over')reset();
   else if(state==='dead'){
     shield=spec.shield;energy=100;
