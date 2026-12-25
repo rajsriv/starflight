@@ -227,11 +227,11 @@ function buildMap(idx){
   hemi.color.setHex(cfg.hemi[0]);hemi.groundColor.setHex(cfg.hemi[1]);hemi.intensity=cfg.hemi[2];
   sunGroup.visible=cfg.star;
   if(idx===0){
-    planet=new THREE.Mesh(new THREE.SphereGeometry(800,48,36),new THREE.MeshStandardMaterial({map:planetTex,roughness:1}));
-    planet.position.set(-2300,-900,-3200);
-    const atm=sprite(glow('70,140,255'),2500);atm.position.copy(planet.position).multiplyScalar(1.04);
-    const ring=new THREE.Mesh(new THREE.RingGeometry(1050,1650,64),new THREE.MeshStandardMaterial({color:0xb8c8dc,side:THREE.DoubleSide,transparent:true,opacity:.65,roughness:.9}));
-    ring.position.copy(planet.position);ring.rotation.set(1.25,.35,0);
+    planet=new THREE.Mesh(new THREE.SphereGeometry(1650,56,40),new THREE.MeshStandardMaterial({map:planetTex,roughness:1}));
+    planet.position.set(0,-1950,-600);
+    const atm=sprite(glow('70,145,255'),4400);atm.position.copy(planet.position).add(new V(0,120,0));
+    const ring=new THREE.Mesh(new THREE.RingGeometry(2100,3200,72),new THREE.MeshStandardMaterial({color:0xb8c8dc,side:THREE.DoubleSide,transparent:true,opacity:.55,roughness:.9}));
+    ring.position.copy(planet.position);ring.rotation.set(1.48,.12,0);
     mapGroup.add(planet,atm,ring);
   }else if(idx===1){
     const m=new THREE.MeshStandardMaterial({color:0x6e5a52,roughness:.95,flatShading:true});
@@ -466,8 +466,15 @@ function rockGeo(seed,detail){
 // detailed meshes up close, light ones far away
 const rockHi=[1,2,3,4,5].map(k=>rockGeo(k,22)),rockLo=[1,2,3,4,5].map(k=>rockGeo(k,5));
 function place(r,near){
-  do r.position.copy(ship.position).add(new V().randomDirection().multiplyScalar(R(near,800)));
-  while(r.position.distanceTo(ship.position)<near);
+  if(curMap===0){
+    do{
+      const a=R(0,6.283),d=R(near,800);
+      r.position.set(ship.position.x+Math.cos(a)*d,R(-45,45),ship.position.z+Math.sin(a)*d);
+    }while(r.position.distanceTo(ship.position)<near);
+  }else{
+    do r.position.copy(ship.position).add(new V().randomDirection().multiplyScalar(R(near,800)));
+    while(r.position.distanceTo(ship.position)<near);
+  }
   r.r=Math.random()<.08?R(18,35):R(3,11);r.scale.setScalar(r.r);r.hp=Math.ceil(r.r/6);
 }
 for(let i=0;i<170;i++){
