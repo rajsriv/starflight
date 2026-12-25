@@ -230,9 +230,9 @@ function buildMap(idx){
   hemi.color.setHex(cfg.hemi[0]);hemi.groundColor.setHex(cfg.hemi[1]);hemi.intensity=cfg.hemi[2];
   sunGroup.visible=cfg.star;
   if(idx===0){
-    planet=new THREE.Mesh(new THREE.SphereGeometry(4200,72,54),new THREE.MeshStandardMaterial({map:planetTex,roughness:.92,depthWrite:false}));
-    planet.position.set(0,-4500,-400);planet.renderOrder=-10;
-    const atm=sprite(glow('70,150,255'),10500);atm.position.copy(planet.position).add(new V(0,200,0));atm.material.opacity=.65;atm.renderOrder=-11;
+    planet=new THREE.Mesh(new THREE.SphereGeometry(3600,72,54),new THREE.MeshStandardMaterial({map:planetTex,roughness:.92}));
+    planet.position.set(0,-4600,-400);
+    const atm=sprite(glow('70,150,255'),9200);atm.position.copy(planet.position).add(new V(0,200,0));atm.material.opacity=.65;
     mapGroup.add(atm,planet);
   }else if(idx===1){
     const m=new THREE.MeshStandardMaterial({color:0x6e5a52,roughness:.95,flatShading:true});
