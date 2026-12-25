@@ -57,7 +57,7 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 #landing[hidden]{display:none}
 #landing button{background:transparent;color:#eef6ff;border:0;border-top:1px solid #9fd8ff33;border-bottom:1px solid #9fd8ff33;padding:10px 20px;letter-spacing:.12em;text-transform:uppercase}
 #landing button:hover,#landing button:focus-visible{background:#9fd8ff18;border-left:3px solid var(--amber);border-right:3px solid var(--amber);text-shadow:0 0 10px #9fd8ff88}
-#menu.lobby{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);background:#01020899}
+#menu.lobby,#menu.pause{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);background:#01020899}
 #menu.home{align-items:flex-start;text-align:left;padding:28px max(28px,6vw);background:repeating-linear-gradient(0deg,#ffffff04 0,#ffffff04 1px,transparent 1px,transparent 3px),linear-gradient(90deg,#010208f2,#010208aa 34%,transparent 60%)}
 #menu.home h1{text-shadow:0 0 18px #9fd8ff55;letter-spacing:.08em}
 #hangar{width:min(340px,100%)}#hangar[hidden],button[hidden]{display:none}
@@ -631,6 +631,7 @@ function showMenu(t,m,b,s){
   $('menu').classList.toggle('home',s==='home');
   $('menu').classList.toggle('landing',s==='landing');
   $('menu').classList.toggle('lobby',s==='lobby');
+  $('menu').classList.toggle('pause',s==='pause');
   $('landing').hidden=s!=='landing';
   $('hangar').hidden=s!=='home';
   $('go').hidden=s==='landing';
@@ -1168,6 +1169,23 @@ function hud(){
   foes.forEach(e=>track(e.position));
   peers.forEach(p=>{if(p.alive)track(p.mesh.position)});
 }
+const boundTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');g.strokeStyle='rgba(159,216,255,.55)';g.lineWidth=2;for(let i=0;i<=256;i+=32){g.beginPath();g.moveTo(i,0);g.lineTo(i,256);g.stroke();g.beginPath();g.moveTo(0,i);g.lineTo(256,i);g.stroke()}return new THREE.CanvasTexture(c)})();
+boundTex.wrapS=boundTex.wrapT=THREE.RepeatWrapping;boundTex.repeat.set(16,16);
+const boundWalls=['x','y','z'].map(a=>{
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(1400,1400),new THREE.MeshBasicMaterial({map:boundTex,transparent:true,opacity:0,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+  if(a==='x')m.rotation.y=Math.PI/2;
+  else if(a==='y')m.rotation.x=Math.PI/2;
+  m.visible=false;scene.add(m);return m;
+});
+function updateBounds(){
+  const fwd=new V(0,0,-1).applyQuaternion(ship.quaternion);
+  ['x','y','z'].forEach((a,i)=>{
+    const w=boundWalls[i],pos=ship.position[a],dist=3000-Math.abs(pos);
+    if(!mp.active||state!=='play'||dist>=450||pos*fwd[a]<=0){w.visible=false;return}
+    w.visible=true;w.material.opacity=Math.min(.65,(450-dist)/450*.65);
+    w.position.copy(ship.position);w.position[a]=Math.sign(pos)*3000;
+  });
+}
 reset();home();
 (function loop(){
   requestAnimationFrame(loop);
@@ -1176,6 +1194,7 @@ reset();home();
     if(state==='play'||(mp.active&&state==='pause'))update(dt);
     effects(dt);
   }else if(state!=='pause')effects(dt);
+  updateBounds();
   renderer.render(scene,camera);hud();
 })();
 </script>
