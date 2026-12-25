@@ -30,12 +30,12 @@ wss.on('connection', (ws) => {
 
     if (msg.type === 'join' && msg.room) {
       ws.room = String(msg.room);
-      if (!rooms.has(ws.room)) rooms.set(ws.room, { clients: new Set(), ownerId: ws.id, started: false, startTime: 0, ready: new Set(), ended: false, names: new Map() });
+      if (!rooms.has(ws.room)) rooms.set(ws.room, { clients: new Set(), ownerId: ws.id, started: false, startTime: 0, ready: new Set(), ended: false, names: new Map(), map: msg.map || 0 });
       const r = rooms.get(ws.room);
       r.clients.add(ws);
       r.names.set(ws.id, msg.name || 'Pilot');
       const players = [...r.clients].map(c => ({ id: c.id, name: r.names.get(c.id) || 'Pilot' }));
-      ws.send(JSON.stringify({ type: 'lobby', ownerId: r.ownerId, started: r.started, players, remainingMs: r.started ? Math.max(0, 360000 - (Date.now() - r.startTime)) : 360000, ended: r.ended }));
+      ws.send(JSON.stringify({ type: 'lobby', ownerId: r.ownerId, started: r.started, map: r.map, players, remainingMs: r.started ? Math.max(0, 360000 - (Date.now() - r.startTime)) : 360000, ended: r.ended }));
       broadcast(ws.room, { type: 'lobby_players', ownerId: r.ownerId, players }, ws);
       broadcast(ws.room, { type: 'join', id: ws.id, ship: msg.ship || 0, name: msg.name || 'Pilot' }, ws);
       return;
@@ -48,7 +48,8 @@ wss.on('connection', (ws) => {
       r.startTime = Date.now();
       r.ended = false;
       r.ready.clear();
-      broadcast(ws.room, { type: 'match_start', remainingMs: 360000 });
+      if (msg.map !== undefined) r.map = msg.map;
+      broadcast(ws.room, { type: 'match_start', remainingMs: 360000, map: r.map });
       return;
     }
     if (msg.type === 'ready' && r && r.ended) {

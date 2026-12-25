@@ -125,6 +125,15 @@ button:disabled{opacity:.45;cursor:default}
       <input id="pname" placeholder="Pilot name" style="grid-column:1/-1;background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
       <input id="room" placeholder="Room name" style="background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
       <select id="mpmode" style="background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%"><option value="pvp">PvP</option><option value="coop">Co-op (PvE)</option></select>
+      <select id="mapsel" style="grid-column:1/-1;background:#010208cc;color:var(--amber);border:1px solid #ffb45455;padding:6px 8px;font:inherit;width:100%">
+        <option value="0">Map: Ringed Planet (Star)</option>
+        <option value="1">Map: Shattered World (Star)</option>
+        <option value="2">Map: Space Debris Field (Star)</option>
+        <option value="3">Map: Moonfall Gas Giant (Star)</option>
+        <option value="4">Map: Black Hole (No Star)</option>
+        <option value="5">Map: Crimson Nebula (No Star)</option>
+        <option value="6">Map: Dying Red Giant (No Star)</option>
+      </select>
     </div>
   </div>
   <button id="go">Launch</button>
@@ -151,7 +160,8 @@ addEventListener('resize',size);size();
 
 const sunDir=new V(.6,.35,-.7).normalize();
 const sun=new THREE.DirectionalLight(0xfff0dd,2.2);sun.position.copy(sunDir);
-scene.add(sun,new THREE.HemisphereLight(0x5a78b0,0x120c18,.55));
+const hemi=new THREE.HemisphereLight(0x5a78b0,0x120c18,.55);
+scene.add(sun,hemi);
 
 function glow(rgb){
   const c=document.createElement('canvas');c.width=c.height=64;
@@ -177,19 +187,88 @@ function starLayer(n,s){
   sky.add(new THREE.Points(g,new THREE.PointsMaterial({size:s,sizeAttenuation:false,map:dot,vertexColors:true,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})));
 }
 starLayer(5000,2.5);starLayer(350,5);starLayer(50,10);
-// Sun: white-hot core, warm corona and wide halo, layered additively
+// Sun group: white-hot core, warm corona and wide halo, layered additively
+const sunGroup=new THREE.Group();sky.add(sunGroup);
 for(const[rgb,s,o]of[['255,255,255',110,1],['255,240,215',210,.9],['255,200,140',450,.35]]){
   const m=sprite(glow(rgb),s);m.material.opacity=o;m.material.toneMapped=false;
-  m.position.copy(sunDir).multiplyScalar(4500);sky.add(m);
+  m.position.copy(sunDir).multiplyScalar(4500);sunGroup.add(m);
 }
 const pc=document.createElement('canvas');pc.width=512;pc.height=256;
 const pg=pc.getContext('2d');
 for(let y=0;y<256;y+=2){pg.fillStyle=`hsl(${210+Math.sin(y/17)*18},45%,${26+Math.sin(y/9)*7+Math.sin(y/3.7)*4}%)`;pg.fillRect(0,y,512,2)}
 for(let i=0;i<900;i++){pg.fillStyle=`rgba(220,235,255,${R(0,.07)})`;pg.beginPath();pg.ellipse(R(0,512),R(0,256),R(6,40),R(1,4),0,0,7);pg.fill()}
-const planet=new THREE.Mesh(new THREE.SphereGeometry(800,64,48),new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(pc),roughness:1}));
-planet.position.set(-2300,-900,-3200);
-const atm=sprite(glow('70,140,255'),2500);atm.position.copy(planet.position).multiplyScalar(1.04);
-sky.add(planet,atm);
+const planetTex=new THREE.CanvasTexture(pc);
+const mapGroup=new THREE.Group();sky.add(mapGroup);
+const MAPS=[
+  {name:'Ringed Planet',star:true,bg:0x010208,sunCol:0xfff0dd,sunInt:2.2,hemi:[0x5a78b0,0x120c18,.55]},
+  {name:'Shattered World',star:true,bg:0x040206,sunCol:0xffe4c4,sunInt:2.1,hemi:[0x784858,0x180a08,.6]},
+  {name:'Space Debris Field',star:true,bg:0x02040a,sunCol:0xddeeff,sunInt:2.0,hemi:[0x4a688a,0x0e1420,.6]},
+  {name:'Moonfall Gas Giant',star:true,bg:0x030208,sunCol:0xffe8cc,sunInt:2.2,hemi:[0x8a6448,0x1a0e0a,.6]},
+  {name:'Black Hole',star:false,bg:0x010104,sunCol:0xff8833,sunInt:1.1,hemi:[0x3a2040,0x050308,.45]},
+  {name:'Crimson Nebula',star:false,bg:0x0a020c,sunCol:0xff55aa,sunInt:.9,hemi:[0xaa44cc,0x180828,.85]},
+  {name:'Dying Red Giant',star:false,bg:0x090202,sunCol:0xff4422,sunInt:1.4,hemi:[0xaa3018,0x1a0404,.6]}
+];
+let curMap=0,planet=new THREE.Object3D(),dyingStarMesh=null;
+function buildMap(idx){
+  curMap=idx;const cfg=MAPS[idx]||MAPS[0];
+  while(mapGroup.children.length)mapGroup.remove(mapGroup.children[0]);
+  dyingStarMesh=null;
+  scene.background=new THREE.Color(cfg.bg);
+  sun.color.setHex(cfg.sunCol);sun.intensity=cfg.sunInt;
+  hemi.color.setHex(cfg.hemi[0]);hemi.groundColor.setHex(cfg.hemi[1]);hemi.intensity=cfg.hemi[2];
+  sunGroup.visible=cfg.star;
+  if(idx===0){
+    planet=new THREE.Mesh(new THREE.SphereGeometry(800,48,36),new THREE.MeshStandardMaterial({map:planetTex,roughness:1}));
+    planet.position.set(-2300,-900,-3200);
+    const atm=sprite(glow('70,140,255'),2500);atm.position.copy(planet.position).multiplyScalar(1.04);
+    const ring=new THREE.Mesh(new THREE.RingGeometry(1050,1650,64),new THREE.MeshStandardMaterial({color:0xb8c8dc,side:THREE.DoubleSide,transparent:true,opacity:.65,roughness:.9}));
+    ring.position.copy(planet.position);ring.rotation.set(1.25,.35,0);
+    mapGroup.add(planet,atm,ring);
+  }else if(idx===1){
+    const m=new THREE.MeshStandardMaterial({color:0x6e5a52,roughness:.95,flatShading:true});
+    planet=new THREE.Group();planet.position.set(-2100,-700,-3000);
+    const h1=new THREE.Mesh(new THREE.SphereGeometry(720,24,18,0,Math.PI),m);h1.position.set(-140,60,0);
+    const h2=new THREE.Mesh(new THREE.SphereGeometry(700,24,18,Math.PI,Math.PI),m);h2.position.set(160,-80,40);
+    const core=new THREE.Mesh(new THREE.SphereGeometry(340,24,18),new THREE.MeshBasicMaterial({color:0xff6622}));
+    const cg=sprite(glow('255,100,30'),1900);
+    planet.add(h1,h2,core,cg);mapGroup.add(planet);
+  }else if(idx===2){
+    planet=new THREE.Mesh(new THREE.SphereGeometry(650,36,28),new THREE.MeshStandardMaterial({color:0x324a68,roughness:.9}));
+    planet.position.set(-2500,-1100,-3400);mapGroup.add(planet);
+    const dm=new THREE.MeshStandardMaterial({color:0x5a6270,metalness:.7,roughness:.4,flatShading:true});
+    for(let i=0;i<24;i++){
+      const d=new THREE.Mesh(new THREE.BoxGeometry(R(40,140),R(8,24),R(25,90)),dm);
+      d.position.set(R(-1800,1800),R(-900,900),R(-2600,-700));d.rotation.set(R(0,6),R(0,6),R(0,6));
+      mapGroup.add(d);
+    }
+  }else if(idx===3){
+    planet=new THREE.Mesh(new THREE.SphereGeometry(1150,48,36),new THREE.MeshStandardMaterial({map:planetTex,color:0xffaa77,roughness:1}));
+    planet.position.set(-2400,-1000,-3300);
+    const atm=sprite(glow('255,140,80'),3300);atm.position.copy(planet.position).multiplyScalar(1.03);
+    const moon=new THREE.Mesh(new THREE.SphereGeometry(260,32,24),new THREE.MeshStandardMaterial({color:0x99908a,roughness:1}));
+    moon.position.copy(planet.position).add(new V(950,650,700));
+    const wake=sprite(glow('255,170,90'),1100);wake.position.copy(moon.position).lerp(planet.position,.35);
+    mapGroup.add(planet,atm,moon,wake);
+  }else if(idx===4){
+    planet=new THREE.Mesh(new THREE.SphereGeometry(520,40,32),new THREE.MeshBasicMaterial({color:0x000000}));
+    planet.position.set(-1800,-400,-2800);
+    const disc=new THREE.Mesh(new THREE.RingGeometry(640,1450,64),new THREE.MeshBasicMaterial({color:0xff9933,side:THREE.DoubleSide,transparent:true,opacity:.85}));
+    disc.position.copy(planet.position);disc.rotation.set(1.3,.25,0);
+    const halo=sprite(glow('255,130,40'),2800);halo.position.copy(planet.position);
+    mapGroup.add(halo,disc,planet);
+  }else if(idx===5){
+    planet=new THREE.Object3D();planet.position.set(-9999,-9999,-9999);
+    for(const[rgb,x,y,z,s]of[['255,60,180',-1800,400,-3200,3600],['70,190,255',1600,-600,-3000,3400],['170,70,255',0,1200,-3500,3800],['255,120,70',-600,-1200,-2800,2800]]){
+      const n=sprite(glow(rgb),s);n.position.set(x,y,z);n.material.opacity=.45;mapGroup.add(n);
+    }
+  }else{
+    planet=new THREE.Mesh(new THREE.SphereGeometry(1050,48,36),new THREE.MeshBasicMaterial({color:0xff3b18}));
+    planet.position.set(-2000,-600,-3100);
+    const corona=sprite(glow('255,70,20'),3400);corona.position.copy(planet.position);
+    dyingStarMesh=planet;mapGroup.add(corona,planet);
+  }
+}
+buildMap(0);
 
 /* Fleet: every ship has its own shape and handling */
 const SHIPS=[
@@ -659,7 +738,7 @@ function disconnectMP(){
   mp.active=false;mp.coop=false;mp.matchStarted=false;mp.id=null;$('ping').style.display='none';$('lb').style.display='none';
   for(const id of[...peers.keys()])dropPeer(id);
 }
-function connectMP(room,coop){
+function connectMP(room,coop,mapIdx){
   disconnectMP();
   if(!room)return;
   mp.name=$('pname').value.trim()||'Pilot';mp.room=room;
@@ -669,7 +748,7 @@ function connectMP(room,coop){
   $('lb').style.display='block';
   const ws=new WebSocket(WS_URL);
   mp.ws=ws;
-  ws.onopen=()=>{mpSend({type:'join',room,ship:save.ship,name:mp.name});say('Connected to room '+room)};
+  ws.onopen=()=>{mpSend({type:'join',room,ship:save.ship,name:mp.name,map:mapIdx});say('Connected to room '+room)};
   ws.onclose=()=>{if(mp.active)say('Disconnected from server')};
   ws.onerror=()=>{say('WebSocket connection failed')};
   ws.onmessage=ev=>{
@@ -679,6 +758,7 @@ function connectMP(room,coop){
       if(d.type==='lobby'){
         mp.matchStarted=!!d.started;
         mp.matchEndAt=performance.now()+d.remainingMs;
+        if(d.map!==undefined)buildMap(d.map);
         if(d.started&&!d.ended){start();return}
         if(d.ended){mp.readySent=false;showMenu('Match Over',`Your stats — K/D/A: ${mp.kills}/${mp.deaths}/${mp.assists} | Damage: ${mp.dmgDealt} | Score: ${score||0}`,'Ready','match_end');return}
       }
@@ -704,6 +784,7 @@ function connectMP(room,coop){
     if(d.type==='match_start'){
       mp.kills=mp.deaths=mp.assists=mp.dmgDealt=0;mp.lastHitBy=null;mp.readySent=false;mp.matchStarted=true;
       mp.matchEndAt=performance.now()+d.remainingMs;
+      if(d.map!==undefined)buildMap(d.map);
       score=0;shield=spec.shield;energy=100;$('go').disabled=false;
       ship.position.set(R(-2500,2500),R(-2500,2500),R(-2500,2500));
       start();say('New match started!');return;
@@ -823,7 +904,9 @@ function reset(){
   ship.position.set(0,0,0);ship.quaternion.identity();
   rocks.forEach(r=>place(r,120));moveGate();
   const room=mpTab?$('room').value.trim():'',coop=$('mpmode').value==='coop';
-  if(room)connectMP(room,coop);else disconnectMP();
+  const mapIdx=room?+$('mapsel').value:Math.floor(Math.random()*MAPS.length);
+  buildMap(mapIdx);
+  if(room)connectMP(room,coop,mapIdx);else disconnectMP();
 }
 $('prev').onclick=()=>{view=(view+SHIPS.length-1)%SHIPS.length;hangar()};
 $('next').onclick=()=>{view=(view+1)%SHIPS.length;hangar()};
@@ -835,7 +918,7 @@ $('go').onclick=()=>{
     save.ship=view;persist();reset();
     if(mp.active){showMenu('Lobby: '+mp.room,'Connecting to room...','Waiting...','lobby');$('go').disabled=true;return}
   }else if(state==='lobby'){
-    if(mp.id===mp.ownerId)mpSend({type:'start_match'});
+    if(mp.id===mp.ownerId)mpSend({type:'start_match',map:+$('mapsel').value});
     return;
   }else if(state==='over')reset();
   else if(state==='dead'){
@@ -1013,6 +1096,7 @@ function effects(dt){
     camera.setViewOffset(W,H,wide?-W*.18:0,wide?0:H*.22,W,H);
   }
   sky.position.copy(camera.position);
+  if(dyingStarMesh)dyingStarMesh.scale.setScalar(1+Math.sin(performance.now()/700)*.04);
 }
 /* Lens flare: drawn over the scene, fades when anything blocks the sun */
 const lens=$('lens').getContext('2d'),caster=new THREE.Raycaster();let vis=0;
@@ -1034,6 +1118,7 @@ function flare(){
   const c=$('lens'),W=innerWidth,H=innerHeight;
   if(c.width!==W||c.height!==H){c.width=W;c.height=H}
   lens.clearRect(0,0,W,H);
+  if(!MAPS[curMap].star)return;
   const front=sunDir.clone().applyQuaternion(camera.quaternion.clone().invert()).z<0;
   const p=camera.position.clone().addScaledVector(sunDir,4500).project(camera);
   const x=(p.x+1)*W/2,y=(1-p.y)*H/2,edge=Math.max(Math.abs(p.x),Math.abs(p.y));
