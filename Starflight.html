@@ -202,10 +202,13 @@ for(const[rgb,s,o]of[['255,255,255',110,1],['255,240,215',210,.9],['255,200,140'
   const m=sprite(glow(rgb),s);m.material.opacity=o;m.material.toneMapped=false;
   m.position.copy(sunDir).multiplyScalar(4500);sunGroup.add(m);
 }
-const pc=document.createElement('canvas');pc.width=512;pc.height=256;
+const pc=document.createElement('canvas');pc.width=1024;pc.height=512;
 const pg=pc.getContext('2d');
-for(let y=0;y<256;y+=2){pg.fillStyle=`hsl(${210+Math.sin(y/17)*18},45%,${26+Math.sin(y/9)*7+Math.sin(y/3.7)*4}%)`;pg.fillRect(0,y,512,2)}
-for(let i=0;i<900;i++){pg.fillStyle=`rgba(220,235,255,${R(0,.07)})`;pg.beginPath();pg.ellipse(R(0,512),R(0,256),R(6,40),R(1,4),0,0,7);pg.fill()}
+const pGrad=pg.createLinearGradient(0,0,0,512);
+pGrad.addColorStop(0,'#1c3252');pGrad.addColorStop(.25,'#2a4f7a');pGrad.addColorStop(.5,'#35628e');pGrad.addColorStop(.75,'#244468');pGrad.addColorStop(1,'#14243c');
+pg.fillStyle=pGrad;pg.fillRect(0,0,1024,512);
+for(let i=0;i<180;i++){pg.fillStyle=`hsla(${200+R(-20,25)},${R(30,55)}%,${R(28,48)}%,${R(.08,.22)})`;pg.beginPath();pg.ellipse(R(0,1024),R(0,512),R(30,140),R(10,36),R(-.2,.2),0,6.28);pg.fill()}
+for(let i=0;i<1400;i++){pg.fillStyle=`rgba(230,242,255,${R(.02,.12)})`;pg.beginPath();pg.ellipse(R(0,1024),R(0,512),R(12,80),R(2,7),R(-.1,.1),0,6.28);pg.fill()}
 const planetTex=new THREE.CanvasTexture(pc);
 const mapGroup=new THREE.Group();sky.add(mapGroup);
 const MAPS=[
@@ -227,12 +230,10 @@ function buildMap(idx){
   hemi.color.setHex(cfg.hemi[0]);hemi.groundColor.setHex(cfg.hemi[1]);hemi.intensity=cfg.hemi[2];
   sunGroup.visible=cfg.star;
   if(idx===0){
-    planet=new THREE.Mesh(new THREE.SphereGeometry(1650,56,40),new THREE.MeshStandardMaterial({map:planetTex,roughness:1}));
-    planet.position.set(0,-1950,-600);
-    const atm=sprite(glow('70,145,255'),4400);atm.position.copy(planet.position).add(new V(0,120,0));
-    const ring=new THREE.Mesh(new THREE.RingGeometry(2100,3200,72),new THREE.MeshStandardMaterial({color:0xb8c8dc,side:THREE.DoubleSide,transparent:true,opacity:.55,roughness:.9}));
-    ring.position.copy(planet.position);ring.rotation.set(1.48,.12,0);
-    mapGroup.add(planet,atm,ring);
+    planet=new THREE.Mesh(new THREE.SphereGeometry(4200,72,54),new THREE.MeshStandardMaterial({map:planetTex,roughness:.92}));
+    planet.position.set(0,-4360,-400);
+    const atm=sprite(glow('70,150,255'),10500);atm.position.copy(planet.position).add(new V(0,200,0));atm.material.opacity=.65;
+    mapGroup.add(planet,atm);
   }else if(idx===1){
     const m=new THREE.MeshStandardMaterial({color:0x6e5a52,roughness:.95,flatShading:true});
     planet=new THREE.Group();planet.position.set(-2100,-700,-3000);
