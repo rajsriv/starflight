@@ -624,8 +624,8 @@ $('msb').onpointerdown=launch;
 function showMenu(t,m,b,s){
   state=s;firing=boosting=false;turnX=turnY=0;
   if(s==='pause'&&!bgm.paused)fadeMusic(0,true);
-  if(locked()){wasLocked=false;document.exitPointerLock()}
-  cv.style.cursor='';
+  if(document.pointerLockElement){wasLocked=false;document.exitPointerLock()}
+  cv.style.cursor='default';
   $('title').textContent=t;$('msg').textContent=m;$('go').textContent=b;
   $('menu').style.display='flex';
   $('menu').classList.toggle('home',s==='home');
