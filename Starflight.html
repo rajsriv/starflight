@@ -57,7 +57,7 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 #landing[hidden]{display:none}
 #landing button{background:transparent;color:#eef6ff;border:0;border-top:1px solid #9fd8ff33;border-bottom:1px solid #9fd8ff33;padding:10px 20px;letter-spacing:.12em;text-transform:uppercase}
 #landing button:hover,#landing button:focus-visible{background:#9fd8ff18;border-left:3px solid var(--amber);border-right:3px solid var(--amber);text-shadow:0 0 10px #9fd8ff88}
-#menu.home{align-items:flex-start;text-align:left;padding:28px max(28px,6vw);background:repeating-linear-gradient(0deg,#ffffff04 0,#ffffff04 1px,transparent 1px,transparent 3px),linear-gradient(90deg,#010208f2,#010208aa 34%,transparent 60%)}
+#menu.lobby{backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);background:#01020899}
 #menu.home h1{text-shadow:0 0 18px #9fd8ff55;letter-spacing:.08em}
 #hangar{width:min(340px,100%)}#hangar[hidden],button[hidden]{display:none}
 #credits{font-size:20px;font-weight:600;margin:4px 0 8px;color:var(--amber)}
@@ -78,7 +78,7 @@ button:disabled{opacity:.45;cursor:default}
 #warn{bottom:calc(14px + env(safe-area-inset-bottom,0px));left:230px;right:170px;text-align:center;font-size:16px;color:#eef6ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .2s}
 #mute{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));right:20px;z-index:10;background:transparent;color:var(--amber);border:1px solid #ffb45455;padding:6px 12px;font-size:12px;pointer-events:auto}
 #ping{position:fixed;top:calc(48px + env(safe-area-inset-top,0px));right:20px;z-index:10;font-size:12px;display:none}
-#timer{top:calc(16px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%) skewX(-12deg);font-size:20px;font-weight:600;font-style:italic;color:#fff;background:#090c14dd;border:2px solid #000;outline:1px solid #ffb45466;padding:4px 16px;box-shadow:0 4px 16px #0008;display:none}
+#timer{top:calc(14px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);font-size:20px;font-weight:600;font-style:italic;color:#fff;background:#090c14ee;border-top:2px solid var(--amber);padding:5px 28px 6px;clip-path:polygon(0 0,100% 0,84% 100%,16% 100%);display:none}
 #lb{top:calc(84px + env(safe-area-inset-top,0px));left:20px;z-index:5;font-size:12px;line-height:1.5;background:#010208aa;padding:6px 10px;border-left:2px solid #ffb45488;display:none}
 @media(max-width:700px){#warn{left:12px;right:12px;bottom:260px}}
 </style>
@@ -629,12 +629,13 @@ function showMenu(t,m,b,s){
   $('menu').style.display='flex';
   $('menu').classList.toggle('home',s==='home');
   $('menu').classList.toggle('landing',s==='landing');
+  $('menu').classList.toggle('lobby',s==='lobby');
   $('landing').hidden=s!=='landing';
   $('hangar').hidden=s!=='home';
   $('go').hidden=s==='landing';
   $('back').hidden=s==='landing';
   $('back').textContent=s==='home'?'Back':'Return to hangar';
-  $('hud').style.display=(s==='home'||s==='landing')?'none':'';
+  $('hud').style.display=(s==='home'||s==='landing'||s==='lobby')?'none':'';
 }
 function hangar(){
   const v=SHIPS[view],own=save.owned.includes(view);
@@ -647,13 +648,13 @@ function hangar(){
 }
 const peers=new Map();
 const WS_URL='wss://starflight-ws.onrender.com';
-const mp={ws:null,id:null,ownerId:null,room:'',active:false,coop:false,tick:0,pingTick:0,name:'Pilot',kills:0,deaths:0,assists:0,dmgDealt:0,lastHitBy:null,matchEndAt:0,readySent:false};
+const mp={ws:null,id:null,ownerId:null,room:'',active:false,coop:false,matchStarted:false,tick:0,pingTick:0,name:'Pilot',kills:0,deaths:0,assists:0,dmgDealt:0,lastHitBy:null,matchEndAt:0,readySent:false};
 if(localStorage.getItem('starflight_name'))$('pname').value=localStorage.getItem('starflight_name');
 function mpSend(o){if(mp.ws&&mp.ws.readyState===1)mp.ws.send(JSON.stringify(o))}
 function dropPeer(id){const p=peers.get(id);if(p){scene.remove(p.mesh);peers.delete(id)}}
 function disconnectMP(){
   if(mp.ws){mp.ws.close();mp.ws=null}
-  mp.active=false;mp.coop=false;mp.id=null;$('ping').style.display='none';$('lb').style.display='none';
+  mp.active=false;mp.coop=false;mp.matchStarted=false;mp.id=null;$('ping').style.display='none';$('lb').style.display='none';
   for(const id of[...peers.keys()])dropPeer(id);
 }
 function connectMP(room,coop){
@@ -674,6 +675,7 @@ function connectMP(room,coop){
     if(d.type==='lobby'||d.type==='lobby_players'){
       mp.ownerId=d.ownerId;
       if(d.type==='lobby'){
+        mp.matchStarted=!!d.started;
         mp.matchEndAt=performance.now()+d.remainingMs;
         if(d.started&&!d.ended){start();return}
         if(d.ended){mp.readySent=false;showMenu('Match Over',`Your stats — K/D/A: ${mp.kills}/${mp.deaths}/${mp.assists} | Damage: ${mp.dmgDealt} | Score: ${score||0}`,'Ready','match_end');return}
@@ -687,7 +689,7 @@ function connectMP(room,coop){
       return;
     }
     if(d.type==='match_end'){
-      mp.readySent=false;
+      mp.readySent=false;mp.matchStarted=false;
       const rows=[{name:mp.name+' (You)',k:mp.kills,d:mp.deaths},...[...peers.values()].map(p=>({name:p.name,k:p.kills,d:p.deaths}))].sort((a,b)=>b.k-a.k||a.d-b.d);
       const board=rows.map((r,i)=>`${i+1}. ${r.name}: ${r.k}K/${r.d}D`).join(' | ');
       showMenu('Match Over',`${board} — Your K/D/A: ${mp.kills}/${mp.deaths}/${mp.assists}, Damage: ${mp.dmgDealt}, Score: ${score||0}`,`Ready (0/${peers.size+1})`,'match_end');
@@ -698,7 +700,7 @@ function connectMP(room,coop){
       return;
     }
     if(d.type==='match_start'){
-      mp.kills=mp.deaths=mp.assists=mp.dmgDealt=0;mp.lastHitBy=null;mp.readySent=false;
+      mp.kills=mp.deaths=mp.assists=mp.dmgDealt=0;mp.lastHitBy=null;mp.readySent=false;mp.matchStarted=true;
       mp.matchEndAt=performance.now()+d.remainingMs;
       score=0;shield=spec.shield;energy=100;$('go').disabled=false;
       ship.position.set(R(-2500,2500),R(-2500,2500),R(-2500,2500));
@@ -1105,7 +1107,7 @@ function hud(){
   $('lb').style.display=mp.active?'block':'none';
   $('timer').style.display=mp.active?'block':'none';
   if(mp.active){
-    const rem=Math.max(0,Math.ceil((mp.matchEndAt-performance.now())/1000));
+    const rem=mp.matchStarted?Math.max(0,Math.ceil((mp.matchEndAt-performance.now())/1000)):360;
     const mm=String(Math.floor(rem/60)).padStart(2,'0'),ss=String(rem%60).padStart(2,'0');
     $('timer').textContent=`${mm}:${ss}`;
     const rows=[{name:mp.name+' (You)',k:mp.kills,d:mp.deaths},...[...peers.values()].map(p=>({name:p.name,k:p.kills,d:p.deaths}))].sort((a,b)=>b.k-a.k||a.d-b.d);
