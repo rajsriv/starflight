@@ -706,7 +706,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Space'||e.code==='Tab'||e.code.startsWith('Arrow'))e.preventDefault();
   keys[e.code]=true;
   if(e.code==='KeyE'&&!e.repeat)launch();
-  if((e.code==='KeyP'||e.code==='Escape')&&(state==='play'||state==='pause'))state==='play'?showMenu('Paused','Press Resume to keep flying.','Resume','pause'):start();
+  if((e.code==='KeyP'||e.code==='Escape')&&!e.repeat&&(state==='play'||state==='pause'))state==='play'?showMenu('Paused','Press Resume to keep flying.','Resume','pause'):start();
   if(e.code==='KeyM'&&!e.repeat)toggleMute();
   if(e.code==='Digit2'&&!e.repeat)nextSong();
 });
@@ -746,10 +746,10 @@ const cr=n=>Math.max(1,Math.round(n/20));
 const award=n=>{const c=cr(n);score+=c;save.credits+=c;persist()};
 $('msb').onpointerdown=launch;
 function showMenu(t,m,b,s){
-  state=s;firing=boosting=false;turnX=turnY=0;
+  state=s;firing=boosting=false;mx=my=turnX=turnY=0;
   if(s==='pause'&&!bgm.paused)fadeMusic(0,true);
   if(document.pointerLockElement){wasLocked=false;document.exitPointerLock()}
-  cv.style.cursor='default';
+  cv.style.cursor=document.body.style.cursor=$('menu').style.cursor='default';
   $('title').textContent=t;$('msg').textContent=m;$('go').textContent=b;
   $('menu').style.display='flex';
   $('menu').classList.toggle('home',s==='home');
