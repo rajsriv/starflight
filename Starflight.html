@@ -51,6 +51,12 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 @media(pointer:coarse){.t{display:block}}
 #menu{overflow:auto;justify-content:safe center;gap:8px}
 #menu p{margin:4px 0}
+#menu.landing{justify-content:center;align-items:center;text-align:center;background:repeating-linear-gradient(0deg,#ffffff04 0,#ffffff04 1px,transparent 1px,transparent 3px),radial-gradient(circle,#01020855 20%,#010208dd 90%)}
+#menu.landing h1{text-shadow:0 0 24px #9fd8ff77;letter-spacing:.14em;text-transform:uppercase}
+#landing{display:flex;flex-direction:column;gap:8px;width:min(280px,100%);margin:10px 0}
+#landing[hidden]{display:none}
+#landing button{background:transparent;color:#eef6ff;border:0;border-top:1px solid #9fd8ff33;border-bottom:1px solid #9fd8ff33;padding:10px 20px;letter-spacing:.12em;text-transform:uppercase}
+#landing button:hover,#landing button:focus-visible{background:#9fd8ff18;border-left:3px solid var(--amber);border-right:3px solid var(--amber);text-shadow:0 0 10px #9fd8ff88}
 #menu.home{align-items:flex-start;text-align:left;padding:28px max(28px,6vw);background:repeating-linear-gradient(0deg,#ffffff04 0,#ffffff04 1px,transparent 1px,transparent 3px),linear-gradient(90deg,#010208f2,#010208aa 34%,transparent 60%)}
 #menu.home h1{text-shadow:0 0 18px #9fd8ff55;letter-spacing:.08em}
 #hangar{width:min(340px,100%)}#hangar[hidden],button[hidden]{display:none}
@@ -102,6 +108,11 @@ button:disabled{opacity:.45;cursor:default}
 <div id="menu">
   <h1 id="title">Starflight</h1>
   <p id="msg"></p>
+  <div id="landing">
+    <button id="l-solo" type="button">Solo Flight</button>
+    <button id="l-mp" type="button">Multiplayer</button>
+    <button id="l-hangar" type="button">Hangar</button>
+  </div>
   <div id="hangar">
     <div id="credits"></div>
     <div class="tabs"><button id="tab-solo" class="on" type="button">SOLO</button><button id="tab-mp" type="button">MULTIPLAYER</button></div>
@@ -614,8 +625,15 @@ function showMenu(t,m,b,s){
   if(locked()){wasLocked=false;document.exitPointerLock()}
   cv.style.cursor='';
   $('title').textContent=t;$('msg').textContent=m;$('go').textContent=b;
-  $('menu').style.display='flex';$('menu').classList.toggle('home',s==='home');
-  $('hangar').hidden=s!=='home';$('back').hidden=s==='home';$('hud').style.display=s==='home'?'none':'';
+  $('menu').style.display='flex';
+  $('menu').classList.toggle('home',s==='home');
+  $('menu').classList.toggle('landing',s==='landing');
+  $('landing').hidden=s!=='landing';
+  $('hangar').hidden=s!=='home';
+  $('go').hidden=s==='landing';
+  $('back').hidden=s==='landing';
+  $('back').textContent=s==='home'?'Back':'Return to hangar';
+  $('hud').style.display=(s==='home'||s==='landing')?'none':'';
 }
 function hangar(){
   const v=SHIPS[view],own=save.owned.includes(view);
@@ -772,13 +790,24 @@ function updatePeers(dt){
     }
   }
 }
-function home(){
+function home(summaryMsg){
   const wasMP=mp.active;
   const summary=`Battle Summary — K/D/A: ${mp.kills}/${mp.deaths}/${mp.assists} | Damage: ${mp.dmgDealt} | Score: ${score||0}`;
   clearFoes();disconnectMP();
-  view=save.ship;ship.position.set(0,0,0);ship.quaternion.identity();speed=60;shake=0;
-  showMenu('Starflight',wasMP?summary:'Earn credits from enemy ships, asteroids and gates.','Launch','home');hangar();
+  view=save.ship;build(view);ship.position.set(0,0,0);ship.quaternion.identity();speed=60;shake=0;
+  rocks.forEach(r=>place(r,120));
+  showMenu('Starflight',summaryMsg||(wasMP?summary:''),'Launch','landing');
 }
+function openHangar(isMP){
+  mpTab=!!isMP;
+  $('tab-solo').classList.toggle('on',!mpTab);$('tab-mp').classList.toggle('on',mpTab);
+  $('mpbox').style.display=mpTab?'grid':'none';
+  ship.position.set(0,0,0);ship.quaternion.identity();
+  showMenu('Starflight','Select your ship and flight mode.','Launch','home');hangar();
+}
+$('l-solo').onclick=()=>openHangar(false);
+$('l-mp').onclick=()=>openHangar(true);
+$('l-hangar').onclick=()=>openHangar(mpTab);
 let mpTab=false;
 $('tab-solo').onclick=()=>{mpTab=false;$('tab-solo').classList.add('on');$('tab-mp').classList.remove('on');$('mpbox').style.display='none'};
 $('tab-mp').onclick=()=>{mpTab=true;$('tab-mp').classList.add('on');$('tab-solo').classList.remove('on');$('mpbox').style.display='grid'};
@@ -792,7 +821,7 @@ function reset(){
 }
 $('prev').onclick=()=>{view=(view+SHIPS.length-1)%SHIPS.length;hangar()};
 $('next').onclick=()=>{view=(view+1)%SHIPS.length;hangar()};
-$('back').onclick=home;
+$('back').onclick=()=>state==='home'?home():home();
 $('go').onclick=()=>{
   $('go').blur();
   if(state==='home'){
@@ -935,7 +964,18 @@ function effects(dt){
   const inRange=state==='play'&&(foes.some(e=>e.position.distanceTo(ship.position)<280)||[...peers.values()].some(p=>p.alive&&p.mesh.position.distanceTo(ship.position)<280));
   if(inRange)shake=Math.max(shake,.06);
   camera.fov+=(base+Math.max(0,speed-130)*.03-(inRange?8:0)-camera.fov)*Math.min(1,dt*(inRange?14:5));camera.updateProjectionMatrix();
-  if(state==='home'){
+  if(state==='landing'){
+    const T=performance.now()/1000,shot=Math.floor(T/5)%4;
+    ship.rotation.y+=Math.sin(T*.35)*.18*dt;
+    ship.rotation.z=Math.sin(T*.7)*.28;
+    const fwd=new V(0,0,-1).applyQuaternion(ship.quaternion);
+    ship.position.addScaledVector(fwd,55*dt);
+    for(const r of rocks){r.rotation.x+=r.spin.x*dt;r.rotation.y+=r.spin.y*dt;if(r.position.distanceTo(ship.position)>900)place(r,400)}
+    const angles=[new V(7,2.2,13),new V(-8,2.5,-14),new V(0,11,10),new V(-5.5,1.2,9)];
+    camera.clearViewOffset();
+    camera.position.copy(angles[shot].clone().applyQuaternion(ship.quaternion).add(ship.position));
+    camera.lookAt(ship.position);
+  }else if(state==='home'){
     const t=performance.now()/6000,W=innerWidth,H=innerHeight,wide=W>H;
     camera.position.set(Math.sin(t)*15,4.5,Math.cos(t)*15);camera.lookAt(0,0,0);
     camera.setViewOffset(W,H,wide?-W*.18:0,wide?0:H*.22,W,H);
