@@ -799,6 +799,7 @@ function home(summaryMsg){
   showMenu('Starflight',summaryMsg||(wasMP?summary:''),'Launch','landing');
 }
 function openHangar(isMP){
+  clearFoes();for(const s of shots)scene.remove(s);shots.length=0;
   mpTab=!!isMP;
   $('tab-solo').classList.toggle('on',!mpTab);$('tab-mp').classList.toggle('on',mpTab);
   $('mpbox').style.display=mpTab?'grid':'none';
