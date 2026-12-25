@@ -72,6 +72,8 @@ button:focus-visible{outline:3px solid var(--ice);outline-offset:3px}
 button:disabled{opacity:.45;cursor:default}
 #back{background:transparent;color:var(--amber);border:1px solid var(--amber)}
 .help{font-size:12px;opacity:.6}
+#controls-help{position:fixed;bottom:14px;left:20px;right:20px;max-width:none;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0;pointer-events:none}
+#songCredit{display:none}
 @media(max-aspect-ratio:1/1){#menu.home{justify-content:flex-end;background:linear-gradient(0deg,#010208f2 45%,transparent 75%)}#menu.home h1,#menu.home>p{display:none}}
 #warn{bottom:calc(14px + env(safe-area-inset-bottom,0px));left:230px;right:170px;text-align:center;font-size:16px;color:#eef6ff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .2s}
 #mute{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));right:20px;z-index:10;background:transparent;color:var(--amber);border:1px solid #ffb45455;padding:6px 12px;font-size:12px;pointer-events:auto}
@@ -126,8 +128,8 @@ button:disabled{opacity:.45;cursor:default}
   </div>
   <button id="go">Launch</button>
   <button id="back">Return to hangar</button>
-  <p class="help">Mouse or arrows steer, W and S throttle, A and D roll, Space fires, E launches missiles, Shift boosts, P or Esc pauses, M mutes, 2 next song.</p>
-  <p class="help" id="songCredit" style="opacity:.45">Music: Dark Season 1 – Opening Credits / Intro</p>
+  <p class="help" id="controls-help">Mouse or arrows steer, W and S throttle, A and D roll, Space fires, E launches missiles, Shift boosts, P or Esc pauses, M mutes, 2 next song.</p>
+  <p class="help" id="songCredit">Music: Dark Season 1 – Opening Credits / Intro</p>
 </div>
 <button id="mute" aria-label="Toggle music">Music: On</button>
 <div id="ping" class="p"></div>
