@@ -793,8 +793,9 @@ function home(summaryMsg){
   const wasMP=mp.active;
   const summary=`Battle Summary — K/D/A: ${mp.kills}/${mp.deaths}/${mp.assists} | Damage: ${mp.dmgDealt} | Score: ${score||0}`;
   clearFoes();disconnectMP();
-  view=save.ship;build(view);ship.position.set(0,0,0);ship.quaternion.identity();speed=60;shake=0;
+  view=save.ship;build(view);ship.position.set(0,0,0);ship.quaternion.identity();speed=160;shake=0;
   rocks.forEach(r=>place(r,120));
+  for(let i=0;i<4;i++){spawn();foes[i].position.copy(ship.position).add(new V(R(-120,120),R(-50,50),R(-180,-60)))}
   showMenu('Starflight',summaryMsg||(wasMP?summary:''),'Launch','landing');
 }
 function openHangar(isMP){
@@ -963,16 +964,42 @@ function effects(dt){
   if(inRange)shake=Math.max(shake,.06);
   camera.fov+=(base+Math.max(0,speed-130)*.03-(inRange?8:0)-camera.fov)*Math.min(1,dt*(inRange?14:5));camera.updateProjectionMatrix();
   if(state==='landing'){
-    const T=performance.now()/1000,shot=Math.floor(T/5)%4;
-    ship.rotation.y+=Math.sin(T*.35)*.18*dt;
-    ship.rotation.z=Math.sin(T*.7)*.28;
+    const T=performance.now()/1000,shot=Math.floor(T/4.5)%6;
+    const tgt=foes[0];
+    if(tgt){
+      const want=tgt.position.clone().sub(ship.position).normalize();
+      ship.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(new V(0,0,-1),want),Math.min(1,dt*2.2));
+      if(tgt.position.distanceTo(ship.position)<280&&Math.random()<.12)fire();
+    }else ship.rotation.y+=.3*dt;
+    ship.rotateZ(Math.sin(T*.9)*.9*dt);
+    speed=175;cool-=dt;shield=spec.shield;
     const fwd=new V(0,0,-1).applyQuaternion(ship.quaternion);
-    ship.position.addScaledVector(fwd,55*dt);
+    ship.position.addScaledVector(fwd,speed*dt);
     for(const r of rocks){r.rotation.x+=r.spin.x*dt;r.rotation.y+=r.spin.y*dt;if(r.position.distanceTo(ship.position)>900)place(r,400)}
-    const angles=[new V(7,2.2,13),new V(-8,2.5,-14),new V(0,11,10),new V(-5.5,1.2,9)];
+    for(let i=shots.length-1;i>=0;i--){const s=shots[i];s.position.addScaledVector(s.v,dt);s.life-=dt;if(s.life<=0){scene.remove(s);shots.splice(i,1)}}
+    updateFoes(dt);
+    if(foes.length<4)spawn();
     camera.clearViewOffset();
-    camera.position.copy(angles[shot].clone().applyQuaternion(ship.quaternion).add(ship.position));
-    camera.lookAt(ship.position);
+    if(shot===0){
+      camera.position.copy(new V(0,1.1,-.4).applyQuaternion(ship.quaternion).add(ship.position));
+      camera.quaternion.copy(ship.quaternion);camera.fov=72;
+    }else if(shot===1&&tgt){
+      camera.position.copy(new V(3,3.5,13).applyQuaternion(ship.quaternion).add(ship.position));
+      camera.lookAt(tgt.position);camera.fov=58;
+    }else if(shot===2){
+      camera.position.copy(ship.position).add(new V(24,24,24));
+      camera.lookAt(ship.position);camera.fov=52;
+    }else if(shot===3){
+      camera.position.copy(ship.position).add(new V(0,55,8));
+      camera.lookAt(ship.position);camera.fov=60;
+    }else if(shot===4){
+      camera.position.copy(new V(-6.5,1.6,9).applyQuaternion(ship.quaternion).add(ship.position));
+      camera.lookAt(ship.position);camera.fov=74;
+    }else{
+      camera.position.copy(new V(9,2.5,-15).applyQuaternion(ship.quaternion).add(ship.position));
+      camera.lookAt(ship.position);camera.fov=60;
+    }
+    camera.updateProjectionMatrix();
   }else if(state==='home'){
     const t=performance.now()/6000,W=innerWidth,H=innerHeight,wide=W>H;
     camera.position.set(Math.sin(t)*15,4.5,Math.cos(t)*15);camera.lookAt(0,0,0);
