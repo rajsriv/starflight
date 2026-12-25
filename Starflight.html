@@ -217,11 +217,11 @@ const MAPS=[
   {name:'Crimson Nebula',star:false,bg:0x0a020c,sunCol:0xff55aa,sunInt:.9,hemi:[0xaa44cc,0x180828,.85]},
   {name:'Dying Red Giant',star:false,bg:0x090202,sunCol:0xff4422,sunInt:1.4,hemi:[0xaa3018,0x1a0404,.6]}
 ];
-let curMap=0,planet=new THREE.Object3D(),dyingStarMesh=null;
+let curMap=0,planet=new THREE.Object3D(),dyingStarMesh=null,bhDisc=null;
 function buildMap(idx){
   curMap=idx;const cfg=MAPS[idx]||MAPS[0];
   while(mapGroup.children.length)mapGroup.remove(mapGroup.children[0]);
-  dyingStarMesh=null;
+  dyingStarMesh=null;bhDisc=null;
   scene.background=new THREE.Color(cfg.bg);
   sun.color.setHex(cfg.sunCol);sun.intensity=cfg.sunInt;
   hemi.color.setHex(cfg.hemi[0]);hemi.groundColor.setHex(cfg.hemi[1]);hemi.intensity=cfg.hemi[2];
@@ -259,12 +259,28 @@ function buildMap(idx){
     const wake=sprite(glow('255,170,90'),1100);wake.position.copy(moon.position).lerp(planet.position,.35);
     mapGroup.add(planet,atm,moon,wake);
   }else if(idx===4){
-    planet=new THREE.Mesh(new THREE.SphereGeometry(520,40,32),new THREE.MeshBasicMaterial({color:0x000000}));
+    planet=new THREE.Mesh(new THREE.SphereGeometry(520,48,36),new THREE.MeshBasicMaterial({color:0x000000}));
     planet.position.set(-1800,-400,-2800);
-    const disc=new THREE.Mesh(new THREE.RingGeometry(640,1450,64),new THREE.MeshBasicMaterial({color:0xff9933,side:THREE.DoubleSide,transparent:true,opacity:.85}));
-    disc.position.copy(planet.position);disc.rotation.set(1.3,.25,0);
-    const halo=sprite(glow('255,130,40'),2800);halo.position.copy(planet.position);
-    mapGroup.add(halo,disc,planet);
+    const ac=document.createElement('canvas');ac.width=ac.height=512;
+    const ag=ac.getContext('2d'),gr=ag.createRadialGradient(256,256,95,256,256,256);
+    gr.addColorStop(0,'rgba(255,255,240,0)');gr.addColorStop(.08,'rgba(255,245,210,1)');
+    gr.addColorStop(.25,'rgba(255,170,60,.95)');gr.addColorStop(.55,'rgba(220,75,20,.65)');
+    gr.addColorStop(.85,'rgba(120,25,10,.2)');gr.addColorStop(1,'rgba(0,0,0,0)');
+    ag.fillStyle=gr;ag.fillRect(0,0,512,512);
+    for(let i=0;i<36;i++){
+      ag.strokeStyle=`rgba(255,220,150,${R(.06,.22)})`;ag.lineWidth=R(1,5);
+      ag.beginPath();ag.arc(256,256,R(105,240),R(0,6.28),R(0,6.28)+R(.5,2.5));ag.stroke();
+    }
+    const discTex=new THREE.CanvasTexture(ac);
+    const discMat=new THREE.MeshBasicMaterial({map:discTex,side:THREE.DoubleSide,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false});
+    bhDisc=new THREE.Mesh(new THREE.PlaneGeometry(3400,3400),discMat);
+    bhDisc.position.copy(planet.position);bhDisc.rotation.set(1.32,.25,0);
+    const warp=new THREE.Mesh(new THREE.RingGeometry(530,920,64),new THREE.MeshBasicMaterial({color:0xffaa44,side:THREE.DoubleSide,transparent:true,opacity:.32,blending:THREE.AdditiveBlending,depthWrite:false}));
+    warp.position.copy(planet.position);warp.lookAt(0,0,0);
+    const photon=new THREE.Mesh(new THREE.TorusGeometry(532,12,16,72),new THREE.MeshBasicMaterial({color:0xfff0cc}));
+    photon.position.copy(planet.position);photon.lookAt(0,0,0);
+    const halo=sprite(glow('255,120,30'),3200);halo.position.copy(planet.position);halo.material.opacity=.55;
+    mapGroup.add(halo,warp,bhDisc,planet,photon);
   }else if(idx===5){
     planet=new THREE.Object3D();planet.position.set(-9999,-9999,-9999);
     for(const[rgb,x,y,z,s]of[['255,60,180',-1800,400,-3200,3600],['70,190,255',1600,-600,-3000,3400],['170,70,255',0,1200,-3500,3800],['255,120,70',-600,-1200,-2800,2800]]){
@@ -1111,6 +1127,7 @@ function effects(dt){
   }
   sky.position.copy(camera.position);
   if(dyingStarMesh)dyingStarMesh.scale.setScalar(1+Math.sin(performance.now()/700)*.04);
+  if(bhDisc)bhDisc.rotation.z+=.18*dt;
 }
 /* Lens flare: drawn over the scene, fades when anything blocks the sun */
 const lens=$('lens').getContext('2d'),caster=new THREE.Raycaster();let vis=0;
