@@ -487,8 +487,14 @@ const gate=new THREE.Group();scene.add(gate);
 gate.add(new THREE.Mesh(new THREE.TorusGeometry(16,.7,12,64),new THREE.MeshBasicMaterial({color:0x6fd0ff})),sprite(glow('60,150,255'),55));
 gate.children[1].material.opacity=.3;
 function moveGate(){
-  const d=new V(R(-.6,.6),R(-.4,.4),-1).normalize().applyQuaternion(ship.quaternion);
-  gate.position.copy(ship.position).addScaledVector(d,380);gate.lookAt(ship.position);
+  if(curMap===0){
+    const dir=new V(0,0,-1).applyQuaternion(ship.quaternion).z<0?-1:1;
+    gate.position.set(R(-360,360),R(-35,35),ship.position.z+dir*R(280,460));
+  }else{
+    const d=new V(R(-.6,.6),R(-.4,.4),-1).normalize().applyQuaternion(ship.quaternion);
+    gate.position.copy(ship.position).addScaledVector(d,380);
+  }
+  gate.lookAt(ship.position);
 }
 const dustG=new THREE.BufferGeometry(),dp=new Float32Array(900);
 for(let i=0;i<900;i++)dp[i]=R(-60,60);
