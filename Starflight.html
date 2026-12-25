@@ -111,7 +111,6 @@ button:disabled{opacity:.45;cursor:default}
   <div id="landing">
     <button id="l-solo" type="button">Solo Flight</button>
     <button id="l-mp" type="button">Multiplayer</button>
-    <button id="l-hangar" type="button">Hangar</button>
   </div>
   <div id="hangar">
     <div id="credits"></div>
@@ -807,7 +806,6 @@ function openHangar(isMP){
 }
 $('l-solo').onclick=()=>openHangar(false);
 $('l-mp').onclick=()=>openHangar(true);
-$('l-hangar').onclick=()=>openHangar(mpTab);
 let mpTab=false;
 $('tab-solo').onclick=()=>{mpTab=false;$('tab-solo').classList.add('on');$('tab-mp').classList.remove('on');$('mpbox').style.display='none'};
 $('tab-mp').onclick=()=>{mpTab=true;$('tab-mp').classList.add('on');$('tab-solo').classList.remove('on');$('mpbox').style.display='grid'};
