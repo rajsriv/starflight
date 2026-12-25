@@ -1284,6 +1284,7 @@ function hud(){
   const p=gate.position.clone().project(camera);
   let x=p.x,y=p.y;
   if(local.z>0||Math.abs(x)>.9||Math.abs(y)>.9){const n=Math.hypot(local.x,local.y)||1;x=local.x/n*.85;y=local.y/n*.85}
+  $('mark').style.display=curMap===0?'none':'';
   $('mark').style.left=(x+1)*50+'%';$('mark').style.top=(1-y)*50+'%';
   rad.clearRect(0,0,130,130);rad.strokeStyle='#ffb45488';
   for(const s of[63,32]){rad.beginPath();rad.arc(65,65,s,0,7);rad.stroke()}
