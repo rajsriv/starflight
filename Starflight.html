@@ -954,7 +954,8 @@ $('l-solo').onclick=()=>openHangar(false);
 $('l-mp').onclick=()=>openHangar(true);
 let mpTab=false;
 $('tab-solo').onclick=()=>{mpTab=false;$('tab-solo').classList.add('on');$('tab-mp').classList.remove('on');$('mpbox').style.display='none'};
-$('tab-mp').onclick=()=>{mpTab=true;$('tab-mp').classList.add('on');$('tab-solo').classList.remove('on');$('mpbox').style.display='grid'};
+$('tab-mp').onclick=()=>{mpTab=true;$('tab-mp').classList.add('on');$('tab-solo').classList.remove('on');$('mpbox').style.display='grid';buildMap(+$('mapsel').value);rocks.forEach(r=>place(r,120))};
+$('mapsel').onchange=()=>{buildMap(+$('mapsel').value);rocks.forEach(r=>place(r,120))};
 function reset(){
   clearFoes();
   score=gates=0;shield=spec.shield;energy=100;throttle=.5;speed=60;
