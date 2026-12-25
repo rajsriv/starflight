@@ -81,6 +81,14 @@ button:disabled{opacity:.45;cursor:default}
 #ping{position:fixed;top:calc(48px + env(safe-area-inset-top,0px));right:20px;z-index:10;font-size:12px;display:none}
 #timer{top:calc(14px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);font-size:20px;font-weight:600;font-style:italic;color:#fff;background:#090c14ee;border-top:2px solid var(--amber);padding:5px 28px 6px;clip-path:polygon(0 0,100% 0,84% 100%,16% 100%);display:none}
 #lb{top:calc(84px + env(safe-area-inset-top,0px));left:20px;z-index:5;font-size:12px;line-height:1.5;background:#010208aa;padding:6px 10px;border-left:2px solid #ffb45488;display:none}
+#scoreboard{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);width:min(660px,92vw);background:#080d16e8;border:1px solid #9fd8ff44;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);padding:14px 18px;z-index:20;display:none;box-shadow:0 12px 40px #000c}
+#scoreboard h3{margin:0 0 10px;font-size:14px;letter-spacing:.12em;color:#9fd8ff;text-transform:uppercase;display:flex;justify-content:space-between}
+#scoreboard table{width:100%;border-collapse:collapse;font-size:13px}
+#scoreboard th{text-align:left;padding:6px 8px;font-size:11px;color:#9fd8ff99;letter-spacing:.08em;border-bottom:1px solid #9fd8ff33}
+#scoreboard td{padding:7px 8px;border-bottom:1px solid #ffffff12;color:#eef6ff}
+#scoreboard tr.me{background:#2a6f6855}
+#scoreboard tr.foe{background:#7a222c44}
+#scoreboard tr.ally{background:#1f3f5c44}
 @media(max-width:700px){#warn{left:12px;right:12px;bottom:260px}}
 </style>
 </head>
@@ -92,6 +100,7 @@ button:disabled{opacity:.45;cursor:default}
   <div class="p" id="score">0<small>Gates 0</small></div>
   <div class="p" id="timer">06:00</div>
   <div class="p" id="lb"></div>
+  <div id="scoreboard"></div>
   <div class="p" id="stats">
     <div class="badge"><span id="spd">0 m/s</span><small id="mslt">READY (E)</small></div>
     <div class="bars">
@@ -658,7 +667,7 @@ function updateFoes(dt){
 const keys={};let mx=0,my=0,firing=false,boosting=false,drag=null;
 let state='home',score,gates,shield,energy,speed=0,throttle,cool=0,shake=0;
 addEventListener('keydown',e=>{
-  if(e.code==='Space'||e.code.startsWith('Arrow'))e.preventDefault();
+  if(e.code==='Space'||e.code==='Tab'||e.code.startsWith('Arrow'))e.preventDefault();
   keys[e.code]=true;
   if(e.code==='KeyE'&&!e.repeat)launch();
   if((e.code==='KeyP'||e.code==='Escape')&&(state==='play'||state==='pause'))state==='play'?showMenu('Paused','Press Resume to keep flying.','Resume','pause'):start();
@@ -729,7 +738,7 @@ function hangar(){
 }
 const peers=new Map();
 const WS_URL='wss://starflight-ws.onrender.com';
-const mp={ws:null,id:null,ownerId:null,room:'',active:false,coop:false,matchStarted:false,tick:0,pingTick:0,name:'Pilot',kills:0,deaths:0,assists:0,dmgDealt:0,lastHitBy:null,matchEndAt:0,readySent:false};
+const mp={ws:null,id:null,ownerId:null,room:'',active:false,coop:false,matchStarted:false,tick:0,pingTick:0,name:'Pilot',kills:0,deaths:0,assists:0,dmgDealt:0,ping:0,lastHitBy:null,matchEndAt:0,readySent:false};
 if(localStorage.getItem('starflight_name'))$('pname').value=localStorage.getItem('starflight_name');
 function mpSend(o){if(mp.ws&&mp.ws.readyState===1)mp.ws.send(JSON.stringify(o))}
 function dropPeer(id){const p=peers.get(id);if(p){scene.remove(p.mesh);peers.delete(id)}}
@@ -792,6 +801,7 @@ function connectMP(room,coop,mapIdx){
     if(d.type==='welcome'){mp.id=d.id;return}
     if(d.type==='pong'){
       const rtt=Math.max(1,Math.round(performance.now()-d.t));
+      mp.ping=rtt;
       $('ping').textContent=`Ping: ${rtt} ms`;
       $('ping').style.color=rtt<80?'#5dff8a':rtt<160?'#ffb454':'#ff5d5d';
       return;
@@ -822,7 +832,7 @@ function connectMP(room,coop,mapIdx){
     if(!p&&(d.type==='state'||d.type==='join')){
       const mesh=new THREE.Group();build(SHIPS[d.ship]?d.ship:0,mesh);
       scene.add(mesh);
-      p={id:d.id,ship:d.ship||0,name:d.name||'Pilot',mesh,tPos:new V(),tQuat:new THREE.Quaternion(),speed:60,hitCool:0,alive:true,kills:0,deaths:0,myDmgTime:0};
+      p={id:d.id,ship:d.ship||0,name:d.name||'Pilot',mesh,tPos:new V(),tQuat:new THREE.Quaternion(),speed:60,hitCool:0,alive:true,kills:0,deaths:0,assists:0,dmg:0,score:0,ping:0,myDmgTime:0};
       peers.set(d.id,p);say(p.name+' joined');
     }
     if(!p)return;
@@ -835,6 +845,10 @@ function connectMP(room,coop,mapIdx){
       p.speed=d.speed||0;
       if(d.kills!==undefined)p.kills=d.kills;
       if(d.deaths!==undefined)p.deaths=d.deaths;
+      if(d.assists!==undefined)p.assists=d.assists;
+      if(d.dmg!==undefined)p.dmg=d.dmg;
+      if(d.score!==undefined)p.score=d.score;
+      if(d.ping!==undefined)p.ping=d.ping;
     }else if(d.type==='fire'){
       const s=SHIPS[p.ship]||SHIPS[0];
       for(const side of[-1,1]){
@@ -852,7 +866,7 @@ function updatePeers(dt){
   if(mp.pingTick<=0){mp.pingTick=2;mpSend({type:'ping',t:performance.now()})}
   if(mp.tick<=0&&state!=='dead'){
     mp.tick=.05;
-    mpSend({type:'state',ship:save.ship,name:mp.name,pos:ship.position.toArray(),quat:ship.quaternion.toArray(),speed,kills:mp.kills,deaths:mp.deaths});
+    mpSend({type:'state',ship:save.ship,name:mp.name,pos:ship.position.toArray(),quat:ship.quaternion.toArray(),speed,kills:mp.kills,deaths:mp.deaths,assists:mp.assists,dmg:mp.dmgDealt,score:score||0,ping:mp.ping});
   }
   for(const p of peers.values()){
     if(!p.alive)continue;
@@ -1193,12 +1207,14 @@ function hud(){
   $('score').innerHTML=`${score||0}<small>Gates ${gates||0}</small>`;
   $('lb').style.display=mp.active?'block':'none';
   $('timer').style.display=mp.active?'block':'none';
+  $('scoreboard').style.display=(mp.active&&state==='play'&&keys.Tab)?'block':'none';
   if(mp.active){
     const rem=mp.matchStarted?Math.max(0,Math.ceil((mp.matchEndAt-performance.now())/1000)):360;
     const mm=String(Math.floor(rem/60)).padStart(2,'0'),ss=String(rem%60).padStart(2,'0');
     $('timer').textContent=`${mm}:${ss}`;
-    const rows=[{name:mp.name+' (You)',k:mp.kills,d:mp.deaths},...[...peers.values()].map(p=>({name:p.name,k:p.kills,d:p.deaths}))].sort((a,b)=>b.k-a.k||a.d-b.d);
+    const rows=[{me:true,name:mp.name+' (You)',ship:SHIPS[save.ship].name,k:mp.kills,d:mp.deaths,a:mp.assists,dmg:mp.dmgDealt,sc:score||0,ping:mp.ping},...[...peers.values()].map(p=>({me:false,name:p.name,ship:(SHIPS[p.ship]||SHIPS[0]).name,k:p.kills,d:p.deaths,a:p.assists||0,dmg:p.dmg||0,sc:p.score||0,ping:p.ping||0}))].sort((a,b)=>b.k-a.k||a.d-b.d);
     $('lb').innerHTML='<b>LEADERBOARD</b><br>'+rows.map(r=>`${r.name}: ${r.k}K / ${r.d}D`).join('<br>');
+    if(keys.Tab&&state==='play')$('scoreboard').innerHTML=`<h3><span>Room: ${mp.room} (${mp.coop?'Co-op':'PvP'})</span><span>${MAPS[curMap].name}</span></h3><table><thead><tr><th>PILOT</th><th>SHIP</th><th>K / D / A</th><th>DMG</th><th>SCORE</th><th>PING</th></tr></thead><tbody>${rows.map(r=>`<tr class="${r.me?'me':mp.coop?'ally':'foe'}"><td>${r.name}</td><td>${r.ship}</td><td>${r.k} / ${r.d} / ${r.a}</td><td>${r.dmg}</td><td>${r.sc}</td><td>${r.ping?r.ping+' ms':'--'}</td></tr>`).join('')}</tbody></table>`;
   }
   const curSh=Math.max(0,Math.round(shield??spec.shield));
   $('sh').style.width=curSh/spec.shield*100+'%';
