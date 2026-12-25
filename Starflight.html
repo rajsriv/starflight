@@ -235,13 +235,53 @@ function buildMap(idx){
     const atm=sprite(glow('70,150,255'),9200);atm.position.copy(planet.position).add(new V(0,200,0));atm.material.opacity=.65;
     mapGroup.add(atm,planet);
   }else if(idx===1){
-    const m=new THREE.MeshStandardMaterial({color:0x6e5a52,roughness:.95,flatShading:true});
-    planet=new THREE.Group();planet.position.set(-2100,-700,-3000);
-    const h1=new THREE.Mesh(new THREE.SphereGeometry(720,24,18,0,Math.PI),m);h1.position.set(-140,60,0);
-    const h2=new THREE.Mesh(new THREE.SphereGeometry(700,24,18,Math.PI,Math.PI),m);h2.position.set(160,-80,40);
-    const core=new THREE.Mesh(new THREE.SphereGeometry(340,24,18),new THREE.MeshBasicMaterial({color:0xff6622}));
-    const cg=sprite(glow('255,100,30'),1900);
-    planet.add(h1,h2,core,cg);mapGroup.add(planet);
+    const shardMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.92,metalness:.1,flatShading:true});
+    function brokenChunk(rad,seed,dir,spread){
+      const g=new THREE.IcosahedronGeometry(rad,2);
+      const pos=g.attributes.position,col=[],v=new V(),c=new THREE.Color();
+      for(let i=0;i<pos.count;i++){
+        v.fromBufferAttribute(pos,i);
+        const n=v.clone().normalize();
+        const d=n.dot(dir);
+        if(d<spread){
+          // flatten & scorch the fractured inner face with glowing magma veins
+          const push=(spread-d)*rad*.75;
+          v.addScaledVector(dir,push);
+          const vein=Math.max(0,noise(n.x*8+seed,n.y*8,n.z*8));
+          c.setRGB(.25+vein*.9,.08+vein*.35,.04);
+        }else{
+          const crag=1+noise(n.x*3+seed,n.y*3,n.z*3)*.22+noise(n.x*7,n.y*7+seed,n.z*7)*.1;
+          v.multiplyScalar(crag);
+          const tone=.25+noise(n.x*4+seed,n.y*4,n.z*4)*.12;
+          c.setRGB(tone*1.2,tone*.95,tone*.85);
+        }
+        pos.setXYZ(i,v.x,v.y,v.z);col.push(c.r,c.g,c.b);
+      }
+      g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));g.computeVertexNormals();
+      return new THREE.Mesh(g,shardMat);
+    }
+    function shatteredWorld(x,y,z,rad,seed){
+      const grp=new THREE.Group();grp.position.set(x,y,z);
+      const dirs=[new V(1,.3,.2).normalize(),new V(-1,-.2,.4).normalize(),new V(.2,-1,-.3).normalize(),new V(-.3,.8,-.7).normalize()];
+      for(let i=0;i<4;i++){
+        const ch=brokenChunk(rad,seed+i*7,dirs[i],.15);
+        ch.position.copy(dirs[i]).multiplyScalar(rad*(.32+hash(seed,i,5)*.35));
+        ch.rotation.set(hash(seed,i,1)*.6,hash(seed,i,2)*.6,0);
+        grp.add(ch);
+      }
+      const core=new THREE.Mesh(new THREE.IcosahedronGeometry(rad*.36,2),new THREE.MeshBasicMaterial({color:0xff5518}));
+      const cg=sprite(glow('255,95,25'),rad*3.2);cg.material.opacity=.75;
+      grp.add(core,cg);
+      for(let i=0;i<10;i++){
+        const sh=new THREE.Mesh(new THREE.DodecahedronGeometry(rad*R(.06,.16),0),shardMat.clone());
+        sh.geometry.setAttribute('color',new THREE.Float32BufferAttribute(Array(sh.geometry.attributes.position.count*3).fill(.35),3));
+        sh.position.set(R(-1,1),R(-1,1),R(-1,1)).normalize().multiplyScalar(rad*R(.9,1.8));
+        sh.rotation.set(R(0,6),R(0,6),0);grp.add(sh);
+      }
+      return grp;
+    }
+    planet=shatteredWorld(-2000,-600,-3000,760,11);
+    mapGroup.add(planet,shatteredWorld(1700,750,-3600,420,29),shatteredWorld(-500,1200,-4200,540,47));
   }else if(idx===2){
     planet=new THREE.Mesh(new THREE.SphereGeometry(650,36,28),new THREE.MeshStandardMaterial({color:0x324a68,roughness:.9}));
     planet.position.set(-2500,-1100,-3400);mapGroup.add(planet);
